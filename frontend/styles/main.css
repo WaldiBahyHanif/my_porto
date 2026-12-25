@@ -981,11 +981,30 @@ textarea {
   }
 
   .top-bar {
-    padding: 0.75rem 1rem 0.75rem 1.8rem;
+    flex-wrap: wrap;
+    row-gap: 0.55rem;
+    padding: 0.7rem 0.9rem 0.7rem 1.5rem;
+  }
+
+  .brand-text {
+    font-size: 0.9rem;
+  }
+
+  .header-controls {
+    margin-left: auto;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .lang-btn,
+  .motion-toggle {
+    font-size: 0.72rem;
+    padding: 0.3rem 0.5rem;
+    white-space: nowrap;
   }
 
   .river-main {
-    padding: 1.5rem 1rem 4rem 1.8rem;
+    padding: 1.5rem 1rem 4rem 1.65rem;
   }
 
   .cv-columns {

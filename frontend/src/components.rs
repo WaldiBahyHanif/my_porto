@@ -685,7 +685,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                         on:input=move |ev| set_ct_email.set(event_target_value(&ev))
                         disabled=!configured
                     />
-                    <label for="ct-msg">{move || get_copy(lang.get()).guestbook_message}</label>
+                    <label for="ct-msg">{move || get_copy(lang.get()).contact_message}</label>
                     <textarea
                         id="ct-msg"
                         rows="3"
