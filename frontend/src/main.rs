@@ -10,8 +10,9 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
-    AiPavilion, AksaraByteLab, ContactShore, DeveloperLanyard3D, FilterableStackBento, HeroShellBar,
-    KrakatauParallaxHeroBg, MarqueeRibbon, PeekingSigerBot, ProjectFolderCard,
+    AiPavilion, AksaraByteLab, ContactShore, DeveloperLanyard3D, FilterableStackBento,
+    GreetingPreloader, HeroShellBar, KrakatauParallaxHeroBg, MarqueeRibbon, PeekingSigerBot,
+    ProjectFolderCard, TypingRoleTicker,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang};
@@ -40,6 +41,9 @@ fn App() -> impl IntoView {
     let (lang, set_lang) = signal(Lang::Id);
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
     let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
+    let (preloader_done, set_preloader_done) = signal(detect_reduced_motion());
+    let (eye_dx, set_eye_dx) = signal(0.0_f64);
+    let (eye_dy, set_eye_dy) = signal(0.0_f64);
 
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
@@ -70,29 +74,73 @@ fn App() -> impl IntoView {
         });
     });
 
+    // Scroll progress listener + IntersectionObserver for staggered scroll reveals
     Effect::new(move |_| {
-        if let Some(window) = web_sys::window() {
-            let win_clone = window.clone();
-            let cb = Closure::<dyn Fn()>::new(move || {
-                let scroll_y = win_clone.scroll_y().unwrap_or(0.0);
-                let doc_h = win_clone
-                    .document()
-                    .and_then(|d| d.document_element())
-                    .map(|el| el.scroll_height() as f64)
-                    .unwrap_or(1.0);
-                let win_h = win_clone
-                    .inner_height()
-                    .ok()
-                    .and_then(|v| v.as_f64())
-                    .unwrap_or(1.0);
-                let max_scroll = (doc_h - win_h).max(1.0);
-                let ratio = (scroll_y / max_scroll).clamp(0.0, 1.0);
-                set_scroll_progress.set(ratio);
-            });
-            let _ = window.add_event_listener_with_callback("scroll", cb.as_ref().unchecked_ref());
-            cb.forget();
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let win_clone = window.clone();
+        let cb = Closure::<dyn Fn()>::new(move || {
+            let scroll_y = win_clone.scroll_y().unwrap_or(0.0);
+            let doc_h = win_clone
+                .document()
+                .and_then(|d| d.document_element())
+                .map(|el| el.scroll_height() as f64)
+                .unwrap_or(1.0);
+            let win_h = win_clone
+                .inner_height()
+                .ok()
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0);
+            let max_scroll = (doc_h - win_h).max(1.0);
+            set_scroll_progress.set((scroll_y / max_scroll).clamp(0.0, 1.0));
+        });
+        let _ = window.add_event_listener_with_callback("scroll", cb.as_ref().unchecked_ref());
+        cb.forget();
+
+        // IntersectionObserver for .reveal-on-scroll
+        if let Some(doc) = window.document() {
+            let nodes = doc.get_elements_by_class_name("reveal-on-scroll");
+            let opts = web_sys::IntersectionObserverInit::new();
+            opts.set_threshold(&wasm_bindgen::JsValue::from_f64(0.12));
+
+            let io_cb = Closure::<dyn Fn(Vec<web_sys::IntersectionObserverEntry>)>::new(
+                move |entries: Vec<web_sys::IntersectionObserverEntry>| {
+                    for entry in entries {
+                        if entry.is_intersecting() {
+                            let _ = entry.target().class_list().add_1("is-visible");
+                        }
+                    }
+                },
+            );
+            if let Ok(observer) =
+                web_sys::IntersectionObserver::new_with_options(io_cb.as_ref().unchecked_ref(), &opts)
+            {
+                for i in 0..nodes.length() {
+                    if let Some(el) = nodes.item(i) {
+                        observer.observe(&el);
+                    }
+                }
+                io_cb.forget();
+                std::mem::forget(observer);
+            }
         }
     });
+
+    // Global mouse tracker for Siger-Bot eye pupils
+    let on_pointer_move = move |ev: web_sys::MouseEvent| {
+        if reduced_motion.get() {
+            return;
+        }
+        if let Some(win) = web_sys::window() {
+            let w = win.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(1200.0);
+            let h = win.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(800.0);
+            let nx = ((ev.client_x() as f64 / w) * 2.0 - 1.0).clamp(-1.0, 1.0);
+            let ny = ((ev.client_y() as f64 / h) * 2.0 - 1.0).clamp(-1.0, 1.0);
+            set_eye_dx.set(nx * 2.8);
+            set_eye_dy.set(ny * 2.4);
+        }
+    };
 
     let education = cv_profile.education.clone();
     let experience = cv_profile.experience.clone();
@@ -104,8 +152,15 @@ fn App() -> impl IntoView {
         <div
             class="app-shell"
             class:reduced-motion=move || reduced_motion.get()
+            on:mousemove=on_pointer_move
         >
-            // Floating Glass Pill Navbar (Sites 1 & 3)
+            <GreetingPreloader
+                done=preloader_done
+                set_done=set_preloader_done
+                reduced_motion=reduced_motion
+            />
+
+            // Floating Glass Pill Navbar
             <header class="floating-nav-wrap">
                 <div class="floating-nav">
                     <a href="#top" class="brand-mark">
@@ -152,7 +207,7 @@ fn App() -> impl IntoView {
                 </div>
             </header>
 
-            // ===== BAND 1: SCENIC KRAKATAU PARALLAX HERO + 3D LANYARD (DARK) =====
+            // ===== BAND 1: SCENIC KRAKATAU PARALLAX HERO + 3D LANYARD =====
             <section id="top" class="band-hero">
                 <KrakatauParallaxHeroBg
                     scroll_progress=scroll_progress
@@ -161,7 +216,7 @@ fn App() -> impl IntoView {
 
                 <div class="container hero-grid">
                     <div class="hero-copy">
-                        <code class="hero-code-hint">{move || get_copy(lang.get()).hero_code_hint}</code>
+                        <TypingRoleTicker reduced_motion=reduced_motion />
 
                         <h1 class="hero-title">
                             {move || get_copy(lang.get()).hero_title_prefix}
@@ -170,11 +225,10 @@ fn App() -> impl IntoView {
                             </span>
                         </h1>
 
-                        // Stacked Neo-Brutalist Drifting Role Pills (Site 5)
                         <div class="floating-pills" aria-label="Peran dan keahlian utama">
                             <span class="pill-sticker st-cyan">"RUST & WASM"</span>
-                            <span class="pill-sticker st-mint">"FULL-STACK DEV"</span>
-                            <span class="pill-sticker st-gold">"BUDAYA LAMPUNG ✦"</span>
+                            <span class="pill-sticker st-mint">"FULL-STACK"</span>
+                            <span class="pill-sticker st-gold">"LAMPUNG ✦"</span>
                             <span class="pill-sticker st-crimson">"OPEN TO WORK"</span>
                         </div>
 
@@ -210,20 +264,18 @@ fn App() -> impl IntoView {
                 </div>
             </section>
 
-            // Infinite Seamless Marquee Ribbon (Sites 3 & 5)
             <MarqueeRibbon reduced_motion=reduced_motion />
 
-            // ===== BAND 2: CRISP WARM IVORY NEO-BRUTALIST STUDIO BENTO (LIGHT CONTRAST!) =====
+            // ===== BAND 2: WARM IVORY NEO-BRUTALIST STUDIO BENTO =====
             <section id="studio" class="band-light">
                 <div class="container">
-                    <div class="section-head">
+                    <div class="section-head reveal-on-scroll">
                         <p class="kicker-light">{move || get_copy(lang.get()).section_bento_kicker}</p>
                         <h2 class="title-light">{move || get_copy(lang.get()).section_bento_title}</h2>
                     </div>
 
                     <div class="bento-top-grid">
-                        // Profile Postcard
-                        <div class="brutal-card card-cream">
+                        <div class="brutal-card card-cream reveal-on-scroll">
                             <div class="brutal-head">
                                 <h3>{owner_name}</h3>
                                 <span class="brutal-tag tag-cobalt">"PROFILE.MD"</span>
@@ -261,7 +313,6 @@ fn App() -> impl IntoView {
                             })}
                         </div>
 
-                        // Filterable Tech Stack Bento (Site 4)
                         <FilterableStackBento
                             lang=lang
                             skills=skills
@@ -269,8 +320,7 @@ fn App() -> impl IntoView {
                         />
                     </div>
 
-                    // Connected Dashed-Line Engineering Workflow (Site 4)
-                    <div class="brutal-card card-workflow">
+                    <div class="brutal-card card-workflow reveal-on-scroll">
                         <h3 class="workflow-heading">{move || get_copy(lang.get()).workflow_title}</h3>
                         <div class="workflow-pipeline">
                             <div class="wf-step">
@@ -299,15 +349,14 @@ fn App() -> impl IntoView {
                         </div>
                     </div>
 
-                    // Interactive Aksara Lampung <-> UTF-8 Byte Lab
                     <AksaraByteLab lang=lang />
                 </div>
             </section>
 
-            // ===== BAND 3: DEEP STUDIO DARK — TAP-TO-OPEN PROJECT FOLDERS & AI CONSOLE =====
+            // ===== BAND 3: DEEP STUDIO DARK — TAP-TO-OPEN FOLDERS & AI CONSOLE =====
             <section id="projects" class="band-dark">
                 <div class="container">
-                    <div class="section-head">
+                    <div class="section-head reveal-on-scroll">
                         <p class="kicker-dark">{move || get_copy(lang.get()).section_projects_kicker}</p>
                         <h2 class="title-dark">{move || get_copy(lang.get()).section_projects_title}</h2>
                     </div>
@@ -323,7 +372,7 @@ fn App() -> impl IntoView {
                     </div>
 
                     <div id="assistant" class="ai-divider">
-                        <div class="section-head">
+                        <div class="section-head reveal-on-scroll">
                             <p class="kicker-dark kicker-cyan">{move || get_copy(lang.get()).section_ai_kicker}</p>
                             <h2 class="title-dark">{move || get_copy(lang.get()).section_ai_title}</h2>
                         </div>
@@ -335,7 +384,7 @@ fn App() -> impl IntoView {
             // ===== BAND 4: WARM LIGHT PESISIR — GUESTBOOK & CONTACT =====
             <section id="contact" class="band-light band-contact">
                 <div class="container">
-                    <div class="section-head">
+                    <div class="section-head reveal-on-scroll">
                         <p class="kicker-light">{move || get_copy(lang.get()).section_contact_kicker}</p>
                         <h2 class="title-light">{move || get_copy(lang.get()).section_contact_title}</h2>
                     </div>
@@ -349,7 +398,7 @@ fn App() -> impl IntoView {
                 <p class="footer-tech">"RUST · LEPTOS CSR · WASM32 · VERCEL · SUPABASE"</p>
             </footer>
 
-            <PeekingSigerBot />
+            <PeekingSigerBot eye_dx=eye_dx eye_dy=eye_dy />
         </div>
     }
 }

@@ -29,7 +29,6 @@ impl Lang {
 
 pub struct Copy {
     pub nav_lab: &'static str,
-    pub nav_about: &'static str,
     pub nav_projects: &'static str,
     pub nav_assistant: &'static str,
     pub nav_contact: &'static str,
@@ -100,7 +99,6 @@ pub fn get_copy(lang: Lang) -> Copy {
     match lang {
         Lang::Id => Copy {
             nav_lab: "Studio & Lab",
-            nav_about: "Stack",
             nav_projects: "Arsip",
             nav_assistant: "AI Console",
             nav_contact: "Kontak",
@@ -168,7 +166,6 @@ pub fn get_copy(lang: Lang) -> Copy {
         },
         Lang::En => Copy {
             nav_lab: "Studio & Lab",
-            nav_about: "Stack",
             nav_projects: "Archive",
             nav_assistant: "AI Console",
             nav_contact: "Contact",
@@ -236,7 +233,6 @@ pub fn get_copy(lang: Lang) -> Copy {
         },
         Lang::Lampung => Copy {
             nav_lab: "Studio & Lab",
-            nav_about: "Stack",
             nav_projects: "Arsip",
             nav_assistant: "AI Console",
             nav_contact: "Hubungi",

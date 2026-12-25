@@ -9,26 +9,67 @@ use crate::api::{
 use crate::data::{Project, Skill};
 use crate::i18n::{get_copy, Lang, AKSARA_LAMPUNG};
 
+/// Multilingual Greeting Preloader Curtain (inspired by ilhamjagad & enjuen).
+/// Cycles: "Tabik Pun." -> "Halo." -> "Hello." -> "ꤰ ꤱ ꤲ" then slides up.
+#[component]
+pub fn GreetingPreloader(
+    done: ReadSignal<bool>,
+    set_done: WriteSignal<bool>,
+    reduced_motion: ReadSignal<bool>,
+) -> impl IntoView {
+    let words = ["Tabik Pun.", "Halo.", "Hello.", "ꤰ ꤱ ꤲ"];
+    let (step, set_step) = signal(0_usize);
+
+    Effect::new(move |_| {
+        if reduced_motion.get() {
+            set_done.set(true);
+            return;
+        }
+        spawn_local(async move {
+            for i in 1..4 {
+                gloo_timers::future::TimeoutFuture::new(340).await;
+                if done.get_untracked() {
+                    return;
+                }
+                set_step.set(i);
+            }
+            gloo_timers::future::TimeoutFuture::new(420).await;
+            set_done.set(true);
+        });
+    });
+
+    view! {
+        <div
+            class="preloader-curtain"
+            class:is-hidden=move || done.get()
+            aria-hidden=move || done.get().to_string()
+        >
+            <div class="preloader-inner">
+                <span class="preloader-dot"></span>
+                <span class="preloader-word">{move || words[step.get()]}</span>
+            </div>
+            <button
+                type="button"
+                class="preloader-skip"
+                on:click=move |_| set_done.set(true)
+            >
+                "Skip →"
+            </button>
+        </div>
+    }
+}
+
 /// Multi-layer Scenic Krakatau & Lampung Bay Parallax Backdrop (inspired by ekawahyu).
-/// Animates strictly `transform` and `opacity`; falls back to static when `reduced_motion` is true.
 #[component]
 pub fn KrakatauParallaxHeroBg(
     scroll_progress: ReadSignal<f64>,
     reduced_motion: ReadSignal<bool>,
 ) -> impl IntoView {
-    let moon_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            format!("transform: translate3d(0, {:.1}px, 0);", scroll_progress.get() * 90.0)
-        }
-    };
-
     let ridge_far_style = move || {
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            format!("transform: translate3d(0, {:.1}px, 0);", scroll_progress.get() * 48.0)
+            format!("transform: translate3d(0, {:.1}px, 0);", scroll_progress.get() * 64.0)
         }
     };
 
@@ -36,41 +77,46 @@ pub fn KrakatauParallaxHeroBg(
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            format!("transform: translate3d(0, {:.1}px, 0);", scroll_progress.get() * 72.0)
+            format!("transform: translate3d(0, {:.1}px, 0);", scroll_progress.get() * 96.0)
         }
     };
 
     view! {
         <div class="scenic-bg" aria-hidden="true">
             <div class="aurora-mesh"></div>
-            <div class="scenic-moon" style=moon_style></div>
+            <div class="starfield">
+                <span class="star s1"></span>
+                <span class="star s2"></span>
+                <span class="star s3"></span>
+                <span class="star s4"></span>
+                <span class="star s5"></span>
+                <span class="star s6"></span>
+            </div>
             <div class="scenic-giant-word" style=giant_text_style>"LAMPUNG"</div>
 
             <svg
                 class="krakatau-svg"
                 style=ridge_far_style
-                viewBox="0 0 1440 360"
+                viewBox="0 0 1440 320"
                 preserveAspectRatio="none"
             >
                 <defs>
-                    <linearGradient id="krakatauGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#1E1B3A" stop-opacity="0.92" />
+                    <linearGradient id="krakatauBack" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#192140" stop-opacity="0.95" />
                         <stop offset="100%" stop-color="#070B16" stop-opacity="1" />
                     </linearGradient>
                     <linearGradient id="wayHorizon" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.65" />
-                        <stop offset="50%" stop-color="#F5C451" stop-opacity="0.85" />
-                        <stop offset="100%" stop-color="#E63946" stop-opacity="0.7" />
+                        <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.7" />
+                        <stop offset="50%" stop-color="#F5C451" stop-opacity="0.9" />
+                        <stop offset="100%" stop-color="#E63946" stop-opacity="0.75" />
                     </linearGradient>
                 </defs>
-                // Distant Krakatau & Bukit Barisan volcanic ridge
                 <path
-                    d="M0 300 L140 215 L260 250 L430 135 L540 205 L690 88 L810 198 L980 142 L1140 225 L1310 165 L1440 245 L1440 360 L0 360 Z"
-                    fill="url(#krakatauGrad)"
+                    d="M0 270 L160 195 L290 230 L450 120 L570 185 L720 74 L850 178 L1010 125 L1180 205 L1330 145 L1440 220 L1440 320 L0 320 Z"
+                    fill="url(#krakatauBack)"
                 />
-                // Subtle glowing Lampung Way water line
                 <path
-                    d="M0 318 Q360 296 720 318 T1440 318"
+                    d="M0 288 Q360 264 720 288 T1440 288"
                     fill="none"
                     stroke="url(#wayHorizon)"
                     stroke-width="2.5"
@@ -101,7 +147,39 @@ pub fn KrakatauParallaxHeroBg(
     }
 }
 
-/// Swinging 3D-Tilting Developer ID Lanyard Card (inspired by ilhamjagad + enjuen tactile 3D).
+/// Live Typing / Rotating Role Ticker (inspired by enjuen & zaki-ramadhan).
+#[component]
+pub fn TypingRoleTicker(reduced_motion: ReadSignal<bool>) -> impl IntoView {
+    let roles = [
+        "Full-Stack Engineer",
+        "Rust & WebAssembly",
+        "Lampung Tech Crafter",
+        "Serverless Architect",
+    ];
+    let (idx, set_idx) = signal(0_usize);
+
+    Effect::new(move |_| {
+        if reduced_motion.get() {
+            return;
+        }
+        spawn_local(async move {
+            loop {
+                gloo_timers::future::TimeoutFuture::new(2400).await;
+                set_idx.update(|i| *i = (*i + 1) % roles.len());
+            }
+        });
+    });
+
+    view! {
+        <div class="role-ticker">
+            <span class="ticker-prefix">">_"</span>
+            <span class="ticker-role">{move || roles[idx.get()]}</span>
+            <span class="ticker-cursor" aria-hidden="true"></span>
+        </div>
+    }
+}
+
+/// Swinging 3D-Tilting Developer ID Lanyard with Glossy Specular Sheen (inspired by ilhamjagad).
 #[component]
 pub fn DeveloperLanyard3D(
     lang: ReadSignal<Lang>,
@@ -110,7 +188,9 @@ pub fn DeveloperLanyard3D(
 ) -> impl IntoView {
     let (tilt_x, set_tilt_x) = signal(0.0_f64);
     let (tilt_y, set_tilt_y) = signal(0.0_f64);
-    let (flipped, set_flipped) = signal(false);
+    let (sheen_x, set_sheen_x) = signal(50.0_f64);
+    let (sheen_y, set_sheen_y) = signal(30.0_f64);
+    let (nudged, set_nudged) = signal(false);
 
     let on_move = move |ev: web_sys::MouseEvent| {
         if reduced_motion.get() {
@@ -120,10 +200,14 @@ pub fn DeveloperLanyard3D(
             if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
                 let rect = el.get_bounding_client_rect();
                 if rect.width() > 0.0 && rect.height() > 0.0 {
-                    let nx = ((ev.client_x() as f64 - rect.left()) / rect.width()) * 2.0 - 1.0;
-                    let ny = ((ev.client_y() as f64 - rect.top()) / rect.height()) * 2.0 - 1.0;
-                    set_tilt_y.set((nx * 18.0).clamp(-18.0, 18.0));
-                    set_tilt_x.set((-ny * 14.0).clamp(-14.0, 14.0));
+                    let px = ((ev.client_x() as f64 - rect.left()) / rect.width()).clamp(0.0, 1.0);
+                    let py = ((ev.client_y() as f64 - rect.top()) / rect.height()).clamp(0.0, 1.0);
+                    let nx = px * 2.0 - 1.0;
+                    let ny = py * 2.0 - 1.0;
+                    set_tilt_y.set((nx * 20.0).clamp(-20.0, 20.0));
+                    set_tilt_x.set((-ny * 16.0).clamp(-16.0, 16.0));
+                    set_sheen_x.set(px * 100.0);
+                    set_sheen_y.set(py * 100.0);
                 }
             }
         }
@@ -132,19 +216,29 @@ pub fn DeveloperLanyard3D(
     let on_leave = move |_| {
         set_tilt_x.set(0.0);
         set_tilt_y.set(0.0);
+        set_sheen_x.set(50.0);
+        set_sheen_y.set(30.0);
     };
 
     let card_style = move || {
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            let extra_y = if flipped.get() { 14.0 } else { 0.0 };
+            let extra_y = if nudged.get() { 16.0 } else { 0.0 };
             format!(
                 "transform: perspective(1000px) rotateX({:.2}deg) rotateY({:.2}deg);",
                 tilt_x.get(),
                 tilt_y.get() + extra_y
             )
         }
+    };
+
+    let sheen_style = move || {
+        format!(
+            "background: radial-gradient(circle at {:.0}% {:.0}%, rgba(255,255,255,0.22), transparent 55%);",
+            sheen_x.get(),
+            sheen_y.get()
+        )
     };
 
     view! {
@@ -161,21 +255,21 @@ pub fn DeveloperLanyard3D(
             <button
                 type="button"
                 class="id-badge-3d"
-                class:is-nudged=move || flipped.get()
                 style=card_style
-                on:click=move |_| set_flipped.update(|v| *v = !*v)
+                on:click=move |_| set_nudged.update(|v| *v = !*v)
                 aria-label="Kartu ID Developer 3D interaktif"
             >
+                <div class="badge-sheen" style=sheen_style aria-hidden="true"></div>
                 <div class="badge-hole" aria-hidden="true"></div>
                 <div class="badge-top-row">
-                    <span class="badge-org">"WAY-OS // ID-2026"</span>
+                    <span class="badge-org">"WAY-OS // 2026"</span>
                     <span class="badge-live">"● OPEN TO WORK"</span>
                 </div>
 
                 <div class="badge-emblem">
                     <svg
                         class="siger-svg"
-                        viewBox="0 0 240 130"
+                        viewBox="0 0 240 120"
                         role="img"
                         aria-label="Emblem Siger Lampung emas berpadu sirkuit PCB"
                     >
@@ -186,20 +280,20 @@ pub fn DeveloperLanyard3D(
                                 <stop offset="100%" stop-color="#C88B1A" />
                             </linearGradient>
                         </defs>
-                        <g stroke="#22D3EE" stroke-width="1.3" fill="none" opacity="0.75">
-                            <path d="M12 36 H46 L60 50" />
-                            <circle cx="12" cy="36" r="3" fill="#22D3EE" />
-                            <path d="M228 36 H194 L180 50" />
-                            <circle cx="228" cy="36" r="3" fill="#10B981" />
+                        <g stroke="#22D3EE" stroke-width="1.3" fill="none" opacity="0.78">
+                            <path d="M12 34 H46 L60 48" />
+                            <circle cx="12" cy="34" r="3" fill="#22D3EE" />
+                            <path d="M228 34 H194 L180 48" />
+                            <circle cx="228" cy="34" r="3" fill="#10B981" />
                         </g>
                         <path
-                            d="M34 98 L43 60 L62 76 L78 40 L97 69 L120 18 L143 69 L162 40 L178 76 L197 60 L206 98 Q120 116 34 98 Z"
+                            d="M34 92 L43 56 L62 72 L78 36 L97 65 L120 16 L143 65 L162 36 L178 72 L197 56 L206 92 Q120 110 34 92 Z"
                             fill="url(#lanyardGold)"
                             stroke="#FFF8DC"
                             stroke-width="1.4"
                         />
-                        <polygon points="120,52 132,70 120,88 108,70" fill="#0B0F19" stroke="#22D3EE" stroke-width="1.5" />
-                        <polygon points="120,60 126,70 120,80 114,70" fill="#E63946" />
+                        <polygon points="120,48 132,66 120,84 108,66" fill="#0B0F19" stroke="#22D3EE" stroke-width="1.5" />
+                        <polygon points="120,56 126,66 120,76 114,66" fill="#E63946" />
                     </svg>
                 </div>
 
@@ -224,7 +318,7 @@ pub fn DeveloperLanyard3D(
     }
 }
 
-/// Interactive Quick Terminal in Hero (compact IT command deck).
+/// Interactive Quick Terminal in Hero.
 #[component]
 pub fn HeroShellBar(
     owner_name: String,
@@ -232,14 +326,14 @@ pub fn HeroShellBar(
     projects: ReadSignal<Vec<Project>>,
 ) -> impl IntoView {
     let (output, set_output) = signal(
-        "✓ leptos wasm32 online · klik perintah: whoami | stack | projects | aksara".to_string(),
+        "✓ wasm32 ready · tap: whoami | stack | projects | aksara".to_string(),
     );
     let owner_stored = StoredValue::new(owner_name);
 
     let run = move |cmd: &'static str| {
         let text = match cmd {
             "whoami" => format!(
-                "$ whoami -> {} · Informatics · Lampung, Indonesia (Way × Tapis)",
+                "$ whoami -> {} · Informatics · Lampung, Indonesia",
                 owner_stored.get_value()
             ),
             "stack" => {
@@ -249,7 +343,7 @@ pub fn HeroShellBar(
                     .map(|x| x.name)
                     .collect::<Vec<_>>()
                     .join(" · ");
-                format!("$ cat stack.toml -> [{s}] + Vercel Edge + Gemini")
+                format!("$ cat stack.toml -> [{s}] + Vercel + Gemini")
             }
             "projects" => {
                 let p = projects
@@ -260,7 +354,7 @@ pub fn HeroShellBar(
                     .join(", ");
                 format!("$ ls archive/ -> {p}")
             }
-            "aksara" => "$ aksara --lampung -> ꤰ(ka) ꤱ(ga) ꤲ(nga) · UTF-8 U+A930..U+A95F (needs_review)".to_string(),
+            "aksara" => "$ aksara --had-lampung -> ꤰ(ka) ꤱ(ga) ꤲ(nga) · U+A930..U+A95F (needs_review)".to_string(),
             _ => "ready".to_string(),
         };
         set_output.set(text);
@@ -288,7 +382,7 @@ pub fn HeroShellBar(
     }
 }
 
-/// Infinite seamless horizontal marquee ribbon (inspired by ilhamjagad & styfensagala).
+/// Infinite seamless horizontal marquee ribbon.
 #[component]
 pub fn MarqueeRibbon(reduced_motion: ReadSignal<bool>) -> impl IntoView {
     let items = [
@@ -349,7 +443,7 @@ pub fn FilterableStackBento(
     };
 
     view! {
-        <div class="brutal-card card-mint">
+        <div class="brutal-card card-mint reveal-on-scroll">
             <div class="brutal-head">
                 <h3>{move || get_copy(lang.get()).skills_label}</h3>
                 <span class="brutal-tag tag-green">
@@ -399,7 +493,7 @@ pub fn FilterableStackBento(
     }
 }
 
-/// Interactive Aksara Lampung ↔ UTF-8 Byte Encoder Pad (Neo-Brutalist IT × Culture Toy).
+/// Interactive Aksara Lampung ↔ UTF-8 Byte Encoder Pad.
 #[component]
 pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     let (selected, set_selected) = signal::<Vec<usize>>(vec![0, 1, 2]);
@@ -457,7 +551,7 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="brutal-card card-lab">
+        <div class="brutal-card card-lab reveal-on-scroll">
             <div class="brutal-head">
                 <div>
                     <h3>{move || get_copy(lang.get()).lab_title}</h3>
@@ -545,7 +639,7 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Interactive "Tap to Open" Project Folder Card (inspired by ekawahyu & styfensagala).
+/// Interactive "Tap to Open" Project Folder Card.
 #[component]
 pub fn ProjectFolderCard(
     project: Project,
@@ -561,14 +655,13 @@ pub fn ProjectFolderCard(
     let slug = project.id.clone();
 
     view! {
-        <article class="folder-card" class:is-open=move || opened.get()>
+        <article class="folder-card reveal-on-scroll" class:is-open=move || opened.get()>
             <div class="folder-tab">
                 <span class="folder-year">{year_label}</span>
                 <span class="folder-slug">{format!("repo://{slug}")}</span>
             </div>
 
             <div class="folder-body">
-                <div class="folder-sheet-peek" aria-hidden="true"></div>
                 <div class="folder-top">
                     <h3 class="folder-title">{project.title}</h3>
                     {if project.needs_review {
@@ -639,7 +732,7 @@ fn map_api_error(err: &ApiError, lang: Lang) -> String {
     c.err_generic.to_string()
 }
 
-/// Dual-theme AI Console (Cobalt/Cyan /api/chat + Crimson/Gold /api/pantun).
+/// Dual-theme AI Console.
 #[component]
 pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     let (messages, set_messages) = signal::<Vec<ChatTurn>>(Vec::new());
@@ -721,7 +814,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
 
     view! {
         <div class="ai-grid">
-            <div class="studio-card card-chat">
+            <div class="studio-card card-chat reveal-on-scroll">
                 <div class="panel-header">
                     <h3>{move || get_copy(lang.get()).chat_title}</h3>
                     <span class="cyan-pill">{move || lang.get().code().to_uppercase()}</span>
@@ -811,7 +904,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                 </form>
             </div>
 
-            <div class="studio-card card-pantun">
+            <div class="studio-card card-pantun reveal-on-scroll">
                 <div class="panel-header">
                     <h3>{move || get_copy(lang.get()).pantun_title}</h3>
                     <span class="review-pill">"needs_review"</span>
@@ -977,7 +1070,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                 }
             })}
             <div class="contact-grid">
-                <form class="brutal-card form-stack" on:submit=on_guestbook>
+                <form class="brutal-card form-stack reveal-on-scroll" on:submit=on_guestbook>
                     <h3>{move || get_copy(lang.get()).guestbook_title}</h3>
                     <label for="gb-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
@@ -1009,7 +1102,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                     }}
                 </form>
 
-                <form class="brutal-card form-stack" on:submit=on_contact>
+                <form class="brutal-card form-stack reveal-on-scroll" on:submit=on_contact>
                     <h3>{move || get_copy(lang.get()).contact_title}</h3>
                     <label for="ct-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
@@ -1055,9 +1148,12 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Peeking Interactive Corner Siger-Bot Mascot (inspired by styfensagala & ekawahyu).
+/// Peeking Interactive Corner Siger-Bot Mascot with real cursor-tracking eyes (inspired by styfensagala).
 #[component]
-pub fn PeekingSigerBot() -> impl IntoView {
+pub fn PeekingSigerBot(
+    eye_dx: ReadSignal<f64>,
+    eye_dy: ReadSignal<f64>,
+) -> impl IntoView {
     let quips = [
         "</> Tabik Pun!",
         "🦀 100% Rust WASM",
@@ -1065,6 +1161,14 @@ pub fn PeekingSigerBot() -> impl IntoView {
         "🌊 Way Sekampung",
     ];
     let (idx, set_idx) = signal(0_usize);
+
+    let pupil_style = move || {
+        format!(
+            "transform: translate3d({:.2}px, {:.2}px, 0);",
+            eye_dx.get(),
+            eye_dy.get()
+        )
+    };
 
     view! {
         <button
@@ -1076,7 +1180,10 @@ pub fn PeekingSigerBot() -> impl IntoView {
             <span class="mascot-bubble">{move || quips[idx.get()]}</span>
             <span class="mascot-body" aria-hidden="true">
                 <span class="mascot-crown">"♛"</span>
-                <span class="mascot-eyes">"• •"</span>
+                <span class="mascot-eye-row">
+                    <span class="eye-socket"><span class="eye-pupil" style=pupil_style></span></span>
+                    <span class="eye-socket"><span class="eye-pupil" style=pupil_style></span></span>
+                </span>
             </span>
         </button>
     }
