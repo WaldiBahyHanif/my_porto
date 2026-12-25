@@ -10,9 +10,8 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
-    AiPavilion, ContactShore, DeveloperLanyard3D, FilterableStackBento, GreetingPreloader,
-    InteractiveItCultureLab, KrakatauParallaxHeroBg, MarqueeRibbon, ProjectFolderCard,
-    TypingRoleTicker, WayParticleCanvas,
+    AiPavilion, AksaraByteLab, ContactShore, DeveloperLanyard3D, FilterableStackBento,
+    GreetingPreloader, MarqueeRibbon, ProjectFolderCard, TypingRoleTicker, WayParticleCanvas,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang};
@@ -48,7 +47,6 @@ fn App() -> impl IntoView {
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
     let (skills, set_skills) = signal::<Vec<Skill>>(cv_profile.skills.clone());
-    let (from_supabase, set_from_supabase) = signal(false);
 
     Effect::new(move |_| {
         let code = lang.get().code();
@@ -63,13 +61,11 @@ fn App() -> impl IntoView {
         spawn_local(async move {
             if let Some(live_projects) = fetch_supabase_projects().await {
                 set_projects.set(live_projects);
-                set_from_supabase.set(true);
             } else if let Some(local_projects) = fetch_local_projects().await {
                 set_projects.set(local_projects);
             }
             if let Some(live_skills) = fetch_supabase_skills().await {
                 set_skills.set(live_skills);
-                set_from_supabase.set(true);
             }
         });
     });
@@ -125,43 +121,40 @@ fn App() -> impl IntoView {
         }
     });
 
-    let education = cv_profile.education.clone();
-    let experience = cv_profile.experience.clone();
-    let contact_items = cv_profile.contact.clone();
-    let owner_name = cv_profile.name.clone();
-    let owner_bio = cv_profile.bio.clone();
-
-    let on_hero_move = move |ev: web_sys::MouseEvent| {
+    let on_pointer_move = move |ev: web_sys::MouseEvent| {
         if !reduced_motion.get() {
             set_pointer_x.set(ev.client_x() as f64);
             set_pointer_y.set(ev.client_y() as f64);
         }
     };
 
+    let education = cv_profile.education.clone();
+    let experience = cv_profile.experience.clone();
+    let contact_items = cv_profile.contact.clone();
+    let owner_name = cv_profile.name.clone();
+    let owner_bio = cv_profile.bio.clone();
+
     view! {
         <div
             class="app-shell"
             class:reduced-motion=move || reduced_motion.get()
-            on:mousemove=on_hero_move
+            on:mousemove=on_pointer_move
         >
-            <div
-                class="cursor-halo"
-                style=move || {
-                    format!(
-                        "transform: translate3d({:.0}px, {:.0}px, 0);",
-                        pointer_x.get() - 180.0,
-                        pointer_y.get() - 180.0
-                    )
-                }
-                aria-hidden="true"
-            ></div>
             <GreetingPreloader
                 done=preloader_done
                 set_done=set_preloader_done
                 reduced_motion=reduced_motion
             />
 
-            // Floating Glass Pill Navbar
+            // Top Way Scroll Progress Bar
+            <div class="scroll-progress-bar" aria-hidden="true">
+                <div
+                    class="scroll-progress-fill"
+                    style=move || format!("transform: scaleX({:.4});", scroll_progress.get())
+                ></div>
+            </div>
+
+            // Floating Pill Navbar
             <header class="floating-nav-wrap">
                 <div class="floating-nav">
                     <a href="#top" class="brand-mark">
@@ -170,7 +163,7 @@ fn App() -> impl IntoView {
                     </a>
 
                     <nav class="nav-links" aria-label="Navigasi utama">
-                        <a href="#studio">{move || get_copy(lang.get()).nav_lab}</a>
+                        <a href="#about">{move || get_copy(lang.get()).nav_about}</a>
                         <a href="#projects">{move || get_copy(lang.get()).nav_projects}</a>
                         <a href="#assistant">{move || get_copy(lang.get()).nav_assistant}</a>
                         <a href="#contact">{move || get_copy(lang.get()).nav_contact}</a>
@@ -208,18 +201,8 @@ fn App() -> impl IntoView {
                 </div>
             </header>
 
-            // HERO: CLEAN SCENIC KRAKATAU PARALLAX + GLASS 3D LANYARD
-            <section id="top" class="band-hero">
-                <WayParticleCanvas
-                    reduced_motion=reduced_motion
-                    pointer_x=pointer_x
-                    pointer_y=pointer_y
-                />
-                <KrakatauParallaxHeroBg
-                    scroll_progress=scroll_progress
-                    reduced_motion=reduced_motion
-                />
-
+            // ===== ACT 1 (LIGHT): HIGH-CONTRAST WARM IVORY HERO + OBSIDIAN 3D LANYARD =====
+            <section id="top" class="band-light hero-band">
                 <div class="container hero-grid">
                     <div class="hero-copy">
                         <TypingRoleTicker reduced_motion=reduced_motion />
@@ -240,10 +223,10 @@ fn App() -> impl IntoView {
                         </Show>
 
                         <div class="hero-actions">
-                            <a href="#projects" class="btn-primary-gold">
+                            <a href="#projects" class="btn-ink-solid">
                                 {move || get_copy(lang.get()).hero_cta_projects}
                             </a>
-                            <a href="#assistant" class="btn-glass-ghost">
+                            <a href="#assistant" class="btn-outline">
                                 {move || get_copy(lang.get()).hero_cta_chat}
                             </a>
                         </div>
@@ -259,20 +242,16 @@ fn App() -> impl IntoView {
 
             <MarqueeRibbon reduced_motion=reduced_motion />
 
-            // SECTION 01: STUDIO BENTO & IT × LAMPUNG LAB
-            <section id="studio" class="studio-section">
+            // ===== ACT 2 (LIGHT): PROFILE, FILTERABLE TECH STACK & AKSARA LAB =====
+            <section id="about" class="band-light section-padded">
                 <div class="container">
                     <div class="section-head reveal-on-scroll">
-                        <p class="kicker">{move || get_copy(lang.get()).section_bento_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_bento_title}</h2>
+                        <h2 class="title-light">{move || get_copy(lang.get()).section_about_title}</h2>
                     </div>
 
                     <div class="bento-top-grid">
-                        <div class="bento-card reveal-on-scroll">
-                            <div class="card-head">
-                                <h3>{owner_name.clone()}</h3>
-                                <span class="status-pill pill-gold">"PROFILE.MD"</span>
-                            </div>
+                        <div class="editorial-card reveal-on-scroll">
+                            <h3>{owner_name}</h3>
                             <p class="card-sub">{owner_bio}</p>
                             <div class="cv-columns">
                                 <div>
@@ -306,57 +285,24 @@ fn App() -> impl IntoView {
                             })}
                         </div>
 
-                        <FilterableStackBento
-                            lang=lang
-                            skills=skills
-                            from_supabase=from_supabase
-                        />
+                        <FilterableStackBento lang=lang skills=skills />
                     </div>
 
-                    <div class="bento-card workflow-card reveal-on-scroll">
-                        <h3 class="workflow-heading">{move || get_copy(lang.get()).workflow_title}</h3>
-                        <div class="workflow-pipeline">
-                            <div class="wf-step">
-                                <span class="wf-num wf-c1">"01"</span>
-                                <strong>"Architect"</strong>
-                                <span>"API Contract & RLS"</span>
-                            </div>
-                            <div class="wf-dash" aria-hidden="true"></div>
-                            <div class="wf-step">
-                                <span class="wf-num wf-c2">"02"</span>
-                                <strong>"Rust / WASM"</strong>
-                                <span>"Leptos CSR < 200KB"</span>
-                            </div>
-                            <div class="wf-dash" aria-hidden="true"></div>
-                            <div class="wf-step">
-                                <span class="wf-num wf-c3">"03"</span>
-                                <strong>"Culture Craft"</strong>
-                                <span>"Tapis & Had Lampung"</span>
-                            </div>
-                            <div class="wf-dash" aria-hidden="true"></div>
-                            <div class="wf-step">
-                                <span class="wf-num wf-c4">"04"</span>
-                                <strong>"Edge Ship"</strong>
-                                <span>"CI/CD & Vercel Prod"</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <InteractiveItCultureLab
-                        lang=lang
-                        owner_name=owner_name
-                        skills=skills
-                        projects=projects
-                    />
+                    <AksaraByteLab lang=lang />
                 </div>
             </section>
 
-            // SECTION 02: TAP-TO-OPEN PROJECT FOLDERS
-            <section id="projects" class="studio-section section-alt">
-                <div class="container">
+            // ===== ACT 3 (DARK INVERT): OBSIDIAN PROJECTS & AI PAVILION + CANVAS 2D =====
+            <section id="projects" class="band-dark section-padded">
+                <WayParticleCanvas
+                    reduced_motion=reduced_motion
+                    pointer_x=pointer_x
+                    pointer_y=pointer_y
+                />
+
+                <div class="container dark-content">
                     <div class="section-head reveal-on-scroll">
-                        <p class="kicker kicker-gold">{move || get_copy(lang.get()).section_projects_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_projects_title}</h2>
+                        <h2 class="title-dark">{move || get_copy(lang.get()).section_projects_title}</h2>
                     </div>
 
                     <div class="folders-grid">
@@ -368,26 +314,21 @@ fn App() -> impl IntoView {
                             }
                         />
                     </div>
-                </div>
-            </section>
 
-            // SECTION 03: AI CONSOLE & PANTUN
-            <section id="assistant" class="studio-section">
-                <div class="container">
-                    <div class="section-head reveal-on-scroll">
-                        <p class="kicker">{move || get_copy(lang.get()).section_ai_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_ai_title}</h2>
+                    <div id="assistant" class="ai-divider">
+                        <div class="section-head reveal-on-scroll">
+                            <h2 class="title-dark">{move || get_copy(lang.get()).section_ai_title}</h2>
+                        </div>
+                        <AiPavilion lang=lang />
                     </div>
-                    <AiPavilion lang=lang />
                 </div>
             </section>
 
-            // SECTION 04: GUESTBOOK & CONTACT
-            <section id="contact" class="studio-section section-alt">
+            // ===== ACT 4 (LIGHT): GUESTBOOK & CONTACT =====
+            <section id="contact" class="band-light section-padded">
                 <div class="container">
                     <div class="section-head reveal-on-scroll">
-                        <p class="kicker kicker-gold">{move || get_copy(lang.get()).section_contact_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_contact_title}</h2>
+                        <h2 class="title-light">{move || get_copy(lang.get()).section_contact_title}</h2>
                     </div>
                     <ContactShore lang=lang />
                 </div>
@@ -396,7 +337,6 @@ fn App() -> impl IntoView {
             <footer class="site-footer">
                 <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
                 <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
-                <p class="footer-tech">"RUST · LEPTOS CSR · WASM32 · VERCEL · SUPABASE"</p>
             </footer>
         </div>
     }
