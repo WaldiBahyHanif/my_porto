@@ -9,7 +9,10 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
-use crate::components::{AiPavilion, ContactShore, ProjectCard3D, SigerMedallion3D, TapisBackdrop, WayRiverSpine};
+use crate::components::{
+    AiPavilion, AksaraByteLab, ContactShore, InteractiveTerminal, ProjectCard3D, SigerMedallion3D,
+    TapisBackdrop, WayRiverSpine,
+};
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang};
 
@@ -43,7 +46,6 @@ fn App() -> impl IntoView {
     let (skills, set_skills) = signal::<Vec<Skill>>(cv_profile.skills.clone());
     let (from_supabase, set_from_supabase) = signal(false);
 
-    // Sync document <html lang="..."> when user switches language without reload
     Effect::new(move |_| {
         let code = lang.get().code();
         if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
@@ -53,7 +55,6 @@ fn App() -> impl IntoView {
         }
     });
 
-    // Hydrate from Supabase (if configured) or /data/projects.json
     Effect::new(move |_| {
         spawn_local(async move {
             if let Some(live_projects) = fetch_supabase_projects().await {
@@ -69,7 +70,6 @@ fn App() -> impl IntoView {
         });
     });
 
-    // Passive scroll listener for Way river spine
     Effect::new(move |_| {
         if let Some(window) = web_sys::window() {
             let win_clone = window.clone();
@@ -112,9 +112,11 @@ fn App() -> impl IntoView {
                 <a href="#top" class="brand-mark">
                     <span class="brand-glyph" aria-hidden="true">"ꤰ"</span>
                     <span class="brand-text">"MY_PORTO"</span>
+                    <span class="brand-status">"● ONLINE"</span>
                 </a>
 
                 <nav class="nav-links" aria-label="Navigasi utama">
+                    <a href="#lab">{move || get_copy(lang.get()).nav_lab}</a>
                     <a href="#about">{move || get_copy(lang.get()).nav_about}</a>
                     <a href="#projects">{move || get_copy(lang.get()).nav_projects}</a>
                     <a href="#assistant">{move || get_copy(lang.get()).nav_assistant}</a>
@@ -153,10 +155,17 @@ fn App() -> impl IntoView {
             </header>
 
             <main id="top" class="river-main">
-                // HERO — HULU
+                // HERO — CYBER-TAPIS COMMAND DECK
                 <section class="hero-section">
                     <div class="hero-copy">
-                        <p class="eyebrow">{move || get_copy(lang.get()).hero_eyebrow}</p>
+                        <div class="status-ticker">
+                            <span class="ticker-dot"></span>
+                            <span>{move || get_copy(lang.get()).hero_eyebrow}</span>
+                            <span class="way-depth">
+                                {move || format!("WAY {:.0}%", scroll_progress.get() * 100.0)}
+                            </span>
+                        </div>
+
                         <h1 class="hero-title">
                             {move || get_copy(lang.get()).hero_title_prefix}
                             <span class="hero-accent">
@@ -172,32 +181,45 @@ fn App() -> impl IntoView {
                         </Show>
 
                         <div class="hero-actions">
-                            <a href="#projects" class="btn-primary">
+                            <a href="#projects" class="btn-crimson">
                                 {move || get_copy(lang.get()).hero_cta_projects}
                             </a>
-                            <a href="#assistant" class="btn-ghost">
+                            <a href="#assistant" class="btn-cyan-outline">
                                 {move || get_copy(lang.get()).hero_cta_chat}
                             </a>
                         </div>
 
-                        <p class="scroll-cue">
-                            <span class="scroll-line" aria-hidden="true"></span>
-                            {move || get_copy(lang.get()).river_scroll_hint}
-                        </p>
+                        <InteractiveTerminal
+                            lang=lang
+                            owner_name=owner_name.clone()
+                            skills=skills
+                            projects=projects
+                        />
                     </div>
 
                     <SigerMedallion3D lang=lang reduced_motion=reduced_motion />
                 </section>
 
-                // ABOUT & SKILLS — HULU
+                // 01 — AKSARA × UTF-8 BYTE LAB
+                <section id="lab" class="river-section">
+                    <div class="section-head">
+                        <p class="eyebrow eyebrow-cyan">{move || get_copy(lang.get()).lab_kicker}</p>
+                        <h2>{move || get_copy(lang.get()).lab_title}</h2>
+                        <p class="section-lead">{move || get_copy(lang.get()).lab_desc}</p>
+                    </div>
+                    <AksaraByteLab lang=lang />
+                </section>
+
+                // 02 — ARCHITECTURE & SKILLS
                 <section id="about" class="river-section">
                     <div class="section-head">
-                        <p class="eyebrow">{move || get_copy(lang.get()).section_about_kicker}</p>
+                        <p class="eyebrow eyebrow-gold">{move || get_copy(lang.get()).section_about_kicker}</p>
                         <h2>{move || get_copy(lang.get()).section_about_title}</h2>
                     </div>
 
                     <div class="about-grid">
-                        <div class="loom-panel profile-card">
+                        <div class="panel-tapis profile-card">
+                            <div class="ide-tab">"profile.md"</div>
                             <h3 class="owner-name">{owner_name}</h3>
                             <p class="owner-bio">{owner_bio}</p>
 
@@ -234,10 +256,10 @@ fn App() -> impl IntoView {
                             })}
                         </div>
 
-                        <div class="loom-panel skills-card">
+                        <div class="panel-cyber skills-card">
                             <div class="panel-header">
                                 <h3>{move || get_copy(lang.get()).skills_label}</h3>
-                                <span class="source-pill">
+                                <span class="live-pill">
                                     {move || {
                                         if from_supabase.get() {
                                             get_copy(lang.get()).data_source_supabase
@@ -254,6 +276,7 @@ fn App() -> impl IntoView {
                                     children=move |skill| {
                                         view! {
                                             <li class="skill-item">
+                                                <span class="skill-dot" aria-hidden="true"></span>
                                                 <span class="skill-name">{skill.name}</span>
                                                 {skill.level.map(|lvl| view! { <span class="skill-meta">{lvl}</span> })}
                                             </li>
@@ -265,10 +288,10 @@ fn App() -> impl IntoView {
                     </div>
                 </section>
 
-                // PROJECTS — ALIRAN
+                // 03 — PRODUCTION BUILDS (PROJECTS)
                 <section id="projects" class="river-section">
                     <div class="section-head">
-                        <p class="eyebrow">{move || get_copy(lang.get()).section_projects_kicker}</p>
+                        <p class="eyebrow eyebrow-crimson">{move || get_copy(lang.get()).section_projects_kicker}</p>
                         <h2>{move || get_copy(lang.get()).section_projects_title}</h2>
                     </div>
 
@@ -289,19 +312,19 @@ fn App() -> impl IntoView {
                     </div>
                 </section>
 
-                // AI PAVILION — BALAI ADAT
+                // 04 — AI CONSOLE & PANTUN LOOM
                 <section id="assistant" class="river-section">
                     <div class="section-head">
-                        <p class="eyebrow">{move || get_copy(lang.get()).section_ai_kicker}</p>
+                        <p class="eyebrow eyebrow-cyan">{move || get_copy(lang.get()).section_ai_kicker}</p>
                         <h2>{move || get_copy(lang.get()).section_ai_title}</h2>
                     </div>
                     <AiPavilion lang=lang />
                 </section>
 
-                // GUESTBOOK & CONTACT — MUARA
+                // 05 — GUESTBOOK & CONTACT
                 <section id="contact" class="river-section">
                     <div class="section-head">
-                        <p class="eyebrow">{move || get_copy(lang.get()).section_contact_kicker}</p>
+                        <p class="eyebrow eyebrow-gold">{move || get_copy(lang.get()).section_contact_kicker}</p>
                         <h2>{move || get_copy(lang.get()).section_contact_title}</h2>
                     </div>
                     <ContactShore lang=lang />
@@ -311,7 +334,7 @@ fn App() -> impl IntoView {
             <footer class="site-footer">
                 <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
                 <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
-                <p class="footer-tech">"Rust · Leptos CSR · WebAssembly · Vercel · Supabase"</p>
+                <p class="footer-tech">"RUST · LEPTOS CSR · WASM32 · VERCEL · SUPABASE"</p>
             </footer>
         </div>
     }
