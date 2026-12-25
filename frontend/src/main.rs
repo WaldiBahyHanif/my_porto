@@ -10,8 +10,8 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
-    AiPavilion, AksaraByteLab, ContactShore, InteractiveTerminal, ProjectCard3D, SigerMedallion3D,
-    TapisBackdrop, WayRiverSpine,
+    AiPavilion, AksaraByteLab, ContactShore, DeveloperLanyard3D, FilterableStackBento, HeroShellBar,
+    KrakatauParallaxHeroBg, MarqueeRibbon, PeekingSigerBot, ProjectFolderCard,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang};
@@ -39,7 +39,7 @@ fn detect_reduced_motion() -> bool {
 fn App() -> impl IntoView {
     let (lang, set_lang) = signal(Lang::Id);
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
-    let (scroll_progress, set_scroll_progress) = signal(0.05_f64);
+    let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
 
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
@@ -86,7 +86,7 @@ fn App() -> impl IntoView {
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1.0);
                 let max_scroll = (doc_h - win_h).max(1.0);
-                let ratio = (scroll_y / max_scroll).clamp(0.02, 1.0);
+                let ratio = (scroll_y / max_scroll).clamp(0.0, 1.0);
                 set_scroll_progress.set(ratio);
             });
             let _ = window.add_event_listener_with_callback("scroll", cb.as_ref().unchecked_ref());
@@ -105,66 +105,63 @@ fn App() -> impl IntoView {
             class="app-shell"
             class:reduced-motion=move || reduced_motion.get()
         >
-            <TapisBackdrop reduced_motion=reduced_motion />
-            <WayRiverSpine progress=scroll_progress />
+            // Floating Glass Pill Navbar (Sites 1 & 3)
+            <header class="floating-nav-wrap">
+                <div class="floating-nav">
+                    <a href="#top" class="brand-mark">
+                        <span class="brand-glyph" aria-hidden="true">"ꤰ"</span>
+                        <span class="brand-text">"MY_PORTO"</span>
+                    </a>
 
-            <header class="top-bar">
-                <a href="#top" class="brand-mark">
-                    <span class="brand-glyph" aria-hidden="true">"ꤰ"</span>
-                    <span class="brand-text">"MY_PORTO"</span>
-                    <span class="brand-status">"● ONLINE"</span>
-                </a>
+                    <nav class="nav-links" aria-label="Navigasi utama">
+                        <a href="#studio">{move || get_copy(lang.get()).nav_lab}</a>
+                        <a href="#projects">{move || get_copy(lang.get()).nav_projects}</a>
+                        <a href="#assistant">{move || get_copy(lang.get()).nav_assistant}</a>
+                        <a href="#contact">{move || get_copy(lang.get()).nav_contact}</a>
+                    </nav>
 
-                <nav class="nav-links" aria-label="Navigasi utama">
-                    <a href="#lab">{move || get_copy(lang.get()).nav_lab}</a>
-                    <a href="#about">{move || get_copy(lang.get()).nav_about}</a>
-                    <a href="#projects">{move || get_copy(lang.get()).nav_projects}</a>
-                    <a href="#assistant">{move || get_copy(lang.get()).nav_assistant}</a>
-                    <a href="#contact">{move || get_copy(lang.get()).nav_contact}</a>
-                </nav>
-
-                <div class="header-controls">
-                    <div class="lang-switcher" role="group" aria-label="Pilih bahasa">
-                        {[Lang::Id, Lang::En, Lang::Lampung]
-                            .into_iter()
-                            .map(|option| {
-                                view! {
-                                    <button
-                                        type="button"
-                                        class="lang-btn"
-                                        class:is-active=move || lang.get() == option
-                                        aria-pressed=move || (lang.get() == option).to_string()
-                                        on:click=move |_| set_lang.set(option)
-                                    >
-                                        {option.label()}
-                                    </button>
-                                }
-                            })
-                            .collect_view()}
+                    <div class="header-controls">
+                        <div class="lang-switcher" role="group" aria-label="Pilih bahasa">
+                            {[Lang::Id, Lang::En, Lang::Lampung]
+                                .into_iter()
+                                .map(|option| {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="lang-btn"
+                                            class:is-active=move || lang.get() == option
+                                            aria-pressed=move || (lang.get() == option).to_string()
+                                            on:click=move |_| set_lang.set(option)
+                                        >
+                                            {option.label()}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
+                        <button
+                            type="button"
+                            class="motion-toggle"
+                            class:is-active=move || reduced_motion.get()
+                            aria-pressed=move || reduced_motion.get().to_string()
+                            on:click=move |_| set_reduced_motion.update(|v| *v = !*v)
+                        >
+                            {move || get_copy(lang.get()).motion_lite_label}
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        class="motion-toggle"
-                        class:is-active=move || reduced_motion.get()
-                        aria-pressed=move || reduced_motion.get().to_string()
-                        on:click=move |_| set_reduced_motion.update(|v| *v = !*v)
-                    >
-                        {move || get_copy(lang.get()).motion_lite_label}
-                    </button>
                 </div>
             </header>
 
-            <main id="top" class="river-main">
-                // HERO — CYBER-TAPIS COMMAND DECK
-                <section class="hero-section">
+            // ===== BAND 1: SCENIC KRAKATAU PARALLAX HERO + 3D LANYARD (DARK) =====
+            <section id="top" class="band-hero">
+                <KrakatauParallaxHeroBg
+                    scroll_progress=scroll_progress
+                    reduced_motion=reduced_motion
+                />
+
+                <div class="container hero-grid">
                     <div class="hero-copy">
-                        <div class="status-ticker">
-                            <span class="ticker-dot"></span>
-                            <span>{move || get_copy(lang.get()).hero_eyebrow}</span>
-                            <span class="way-depth">
-                                {move || format!("WAY {:.0}%", scroll_progress.get() * 100.0)}
-                            </span>
-                        </div>
+                        <code class="hero-code-hint">{move || get_copy(lang.get()).hero_code_hint}</code>
 
                         <h1 class="hero-title">
                             {move || get_copy(lang.get()).hero_title_prefix}
@@ -172,6 +169,15 @@ fn App() -> impl IntoView {
                                 " " {move || get_copy(lang.get()).hero_title_accent}
                             </span>
                         </h1>
+
+                        // Stacked Neo-Brutalist Drifting Role Pills (Site 5)
+                        <div class="floating-pills" aria-label="Peran dan keahlian utama">
+                            <span class="pill-sticker st-cyan">"RUST & WASM"</span>
+                            <span class="pill-sticker st-mint">"FULL-STACK DEV"</span>
+                            <span class="pill-sticker st-gold">"BUDAYA LAMPUNG ✦"</span>
+                            <span class="pill-sticker st-crimson">"OPEN TO WORK"</span>
+                        </div>
+
                         <p class="hero-subtitle">{move || get_copy(lang.get()).hero_subtitle}</p>
 
                         <Show when=move || lang.get().needs_cultural_review()>
@@ -181,52 +187,52 @@ fn App() -> impl IntoView {
                         </Show>
 
                         <div class="hero-actions">
-                            <a href="#projects" class="btn-crimson">
+                            <a href="#projects" class="btn-brutal-gold">
                                 {move || get_copy(lang.get()).hero_cta_projects}
                             </a>
-                            <a href="#assistant" class="btn-cyan-outline">
+                            <a href="#assistant" class="btn-glass-cyan">
                                 {move || get_copy(lang.get()).hero_cta_chat}
                             </a>
                         </div>
 
-                        <InteractiveTerminal
-                            lang=lang
+                        <HeroShellBar
                             owner_name=owner_name.clone()
                             skills=skills
                             projects=projects
                         />
                     </div>
 
-                    <SigerMedallion3D lang=lang reduced_motion=reduced_motion />
-                </section>
+                    <DeveloperLanyard3D
+                        lang=lang
+                        owner_name=owner_name.clone()
+                        reduced_motion=reduced_motion
+                    />
+                </div>
+            </section>
 
-                // 01 — AKSARA × UTF-8 BYTE LAB
-                <section id="lab" class="river-section">
+            // Infinite Seamless Marquee Ribbon (Sites 3 & 5)
+            <MarqueeRibbon reduced_motion=reduced_motion />
+
+            // ===== BAND 2: CRISP WARM IVORY NEO-BRUTALIST STUDIO BENTO (LIGHT CONTRAST!) =====
+            <section id="studio" class="band-light">
+                <div class="container">
                     <div class="section-head">
-                        <p class="eyebrow eyebrow-cyan">{move || get_copy(lang.get()).lab_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).lab_title}</h2>
-                        <p class="section-lead">{move || get_copy(lang.get()).lab_desc}</p>
-                    </div>
-                    <AksaraByteLab lang=lang />
-                </section>
-
-                // 02 — ARCHITECTURE & SKILLS
-                <section id="about" class="river-section">
-                    <div class="section-head">
-                        <p class="eyebrow eyebrow-gold">{move || get_copy(lang.get()).section_about_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_about_title}</h2>
+                        <p class="kicker-light">{move || get_copy(lang.get()).section_bento_kicker}</p>
+                        <h2 class="title-light">{move || get_copy(lang.get()).section_bento_title}</h2>
                     </div>
 
-                    <div class="about-grid">
-                        <div class="panel-tapis profile-card">
-                            <div class="ide-tab">"profile.md"</div>
-                            <h3 class="owner-name">{owner_name}</h3>
-                            <p class="owner-bio">{owner_bio}</p>
-
+                    <div class="bento-top-grid">
+                        // Profile Postcard
+                        <div class="brutal-card card-cream">
+                            <div class="brutal-head">
+                                <h3>{owner_name}</h3>
+                                <span class="brutal-tag tag-cobalt">"PROFILE.MD"</span>
+                            </div>
+                            <p class="brutal-bio">{owner_bio}</p>
                             <div class="cv-columns">
                                 <div>
-                                    <h4 class="sub-label">{move || get_copy(lang.get()).education_label}</h4>
-                                    <ul class="plain-list">
+                                    <h4 class="brutal-subhead">{move || get_copy(lang.get()).education_label}</h4>
+                                    <ul class="brutal-list">
                                         {education
                                             .into_iter()
                                             .map(|item| view! { <li>{item}</li> })
@@ -234,8 +240,8 @@ fn App() -> impl IntoView {
                                     </ul>
                                 </div>
                                 <div>
-                                    <h4 class="sub-label">{move || get_copy(lang.get()).experience_label}</h4>
-                                    <ul class="plain-list">
+                                    <h4 class="brutal-subhead">{move || get_copy(lang.get()).experience_label}</h4>
+                                    <ul class="brutal-list">
                                         {experience
                                             .into_iter()
                                             .map(|item| view! { <li>{item}</li> })
@@ -243,10 +249,9 @@ fn App() -> impl IntoView {
                                     </ul>
                                 </div>
                             </div>
-
                             {(!contact_items.is_empty()).then(|| {
                                 view! {
-                                    <ul class="contact-inline">
+                                    <ul class="contact-inline-light">
                                         {contact_items
                                             .into_iter()
                                             .map(|c| view! { <li>{c}</li> })
@@ -256,86 +261,95 @@ fn App() -> impl IntoView {
                             })}
                         </div>
 
-                        <div class="panel-cyber skills-card">
-                            <div class="panel-header">
-                                <h3>{move || get_copy(lang.get()).skills_label}</h3>
-                                <span class="live-pill">
-                                    {move || {
-                                        if from_supabase.get() {
-                                            get_copy(lang.get()).data_source_supabase
-                                        } else {
-                                            get_copy(lang.get()).data_source_local
-                                        }
-                                    }}
-                                </span>
+                        // Filterable Tech Stack Bento (Site 4)
+                        <FilterableStackBento
+                            lang=lang
+                            skills=skills
+                            from_supabase=from_supabase
+                        />
+                    </div>
+
+                    // Connected Dashed-Line Engineering Workflow (Site 4)
+                    <div class="brutal-card card-workflow">
+                        <h3 class="workflow-heading">{move || get_copy(lang.get()).workflow_title}</h3>
+                        <div class="workflow-pipeline">
+                            <div class="wf-step">
+                                <span class="wf-num wf-c1">"01"</span>
+                                <strong>"Architect"</strong>
+                                <span>"API Contract & RLS"</span>
                             </div>
-                            <ul class="skill-grid">
-                                <For
-                                    each=move || skills.get()
-                                    key=|s| s.name.clone()
-                                    children=move |skill| {
-                                        view! {
-                                            <li class="skill-item">
-                                                <span class="skill-dot" aria-hidden="true"></span>
-                                                <span class="skill-name">{skill.name}</span>
-                                                {skill.level.map(|lvl| view! { <span class="skill-meta">{lvl}</span> })}
-                                            </li>
-                                        }
-                                    }
-                                />
-                            </ul>
+                            <div class="wf-dash" aria-hidden="true"></div>
+                            <div class="wf-step">
+                                <span class="wf-num wf-c2">"02"</span>
+                                <strong>"Rust / WASM"</strong>
+                                <span>"Leptos CSR < 200KB"</span>
+                            </div>
+                            <div class="wf-dash" aria-hidden="true"></div>
+                            <div class="wf-step">
+                                <span class="wf-num wf-c3">"03"</span>
+                                <strong>"Culture Craft"</strong>
+                                <span>"Tapis & Had Lampung"</span>
+                            </div>
+                            <div class="wf-dash" aria-hidden="true"></div>
+                            <div class="wf-step">
+                                <span class="wf-num wf-c4">"04"</span>
+                                <strong>"Edge Ship"</strong>
+                                <span>"CI/CD & Vercel Prod"</span>
+                            </div>
                         </div>
                     </div>
-                </section>
 
-                // 03 — PRODUCTION BUILDS (PROJECTS)
-                <section id="projects" class="river-section">
+                    // Interactive Aksara Lampung <-> UTF-8 Byte Lab
+                    <AksaraByteLab lang=lang />
+                </div>
+            </section>
+
+            // ===== BAND 3: DEEP STUDIO DARK — TAP-TO-OPEN PROJECT FOLDERS & AI CONSOLE =====
+            <section id="projects" class="band-dark">
+                <div class="container">
                     <div class="section-head">
-                        <p class="eyebrow eyebrow-crimson">{move || get_copy(lang.get()).section_projects_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_projects_title}</h2>
+                        <p class="kicker-dark">{move || get_copy(lang.get()).section_projects_kicker}</p>
+                        <h2 class="title-dark">{move || get_copy(lang.get()).section_projects_title}</h2>
                     </div>
 
-                    <div class="projects-grid">
+                    <div class="folders-grid">
                         <For
                             each=move || projects.get()
                             key=|p| p.id.clone()
                             children=move |project| {
-                                view! {
-                                    <ProjectCard3D
-                                        project=project
-                                        lang=lang
-                                        reduced_motion=reduced_motion
-                                    />
-                                }
+                                view! { <ProjectFolderCard project=project lang=lang /> }
                             }
                         />
                     </div>
-                </section>
 
-                // 04 — AI CONSOLE & PANTUN LOOM
-                <section id="assistant" class="river-section">
-                    <div class="section-head">
-                        <p class="eyebrow eyebrow-cyan">{move || get_copy(lang.get()).section_ai_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_ai_title}</h2>
+                    <div id="assistant" class="ai-divider">
+                        <div class="section-head">
+                            <p class="kicker-dark kicker-cyan">{move || get_copy(lang.get()).section_ai_kicker}</p>
+                            <h2 class="title-dark">{move || get_copy(lang.get()).section_ai_title}</h2>
+                        </div>
+                        <AiPavilion lang=lang />
                     </div>
-                    <AiPavilion lang=lang />
-                </section>
+                </div>
+            </section>
 
-                // 05 — GUESTBOOK & CONTACT
-                <section id="contact" class="river-section">
+            // ===== BAND 4: WARM LIGHT PESISIR — GUESTBOOK & CONTACT =====
+            <section id="contact" class="band-light band-contact">
+                <div class="container">
                     <div class="section-head">
-                        <p class="eyebrow eyebrow-gold">{move || get_copy(lang.get()).section_contact_kicker}</p>
-                        <h2>{move || get_copy(lang.get()).section_contact_title}</h2>
+                        <p class="kicker-light">{move || get_copy(lang.get()).section_contact_kicker}</p>
+                        <h2 class="title-light">{move || get_copy(lang.get()).section_contact_title}</h2>
                     </div>
                     <ContactShore lang=lang />
-                </section>
-            </main>
+                </div>
+            </section>
 
             <footer class="site-footer">
                 <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
                 <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
                 <p class="footer-tech">"RUST · LEPTOS CSR · WASM32 · VERCEL · SUPABASE"</p>
             </footer>
+
+            <PeekingSigerBot />
         </div>
     }
 }
