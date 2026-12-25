@@ -1,0 +1,10 @@
+.env
+.env.*
+.vercel/
+node_modules/
+target/
+dist/
+/public/
+supabase/.temp/
+supabase/.branches/
+*.log

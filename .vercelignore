@@ -1,0 +1,9 @@
+frontend
+content
+docs
+supabase
+tests
+.github
+.env*
+node_modules
+.tools

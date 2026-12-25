@@ -1,0 +1,60 @@
+name: Deploy portfolio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-production
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRUNK_VERSION: "0.21.14"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run check && npm test
+      - name: Install Rust and WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/trunk
+            frontend/target
+            .tools/trunk
+          key: ${{ runner.os }}-trunk-${{ env.TRUNK_VERSION }}-${{ hashFiles('frontend/Cargo.*') }}
+          restore-keys: ${{ runner.os }}-trunk-${{ env.TRUNK_VERSION }}-
+      - name: Install pinned Trunk
+        run: |
+          mkdir -p .tools
+          if [ ! -x .tools/trunk ]; then
+            curl -fsSL --retry 3 "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C .tools
+          fi
+          echo "$PWD/.tools" >> "$GITHUB_PATH"
+      - name: Build Leptos
+        working-directory: frontend
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: trunk build --release
+      - run: |
+          test -s frontend/dist/index.html
+          cp -R frontend/dist public
+      - name: Deploy production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@50 deploy --prod --yes --token "$VERCEL_TOKEN"

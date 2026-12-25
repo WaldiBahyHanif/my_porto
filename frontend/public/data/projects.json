@@ -1,0 +1,11 @@
+[
+  {
+    "id": "contoh-proyek",
+    "title": "Nama proyek",
+    "summary": "Ringkasan singkat proyek.",
+    "tags": ["Rust", "Supabase"],
+    "year": 2026,
+    "image_path": "",
+    "needs_review": false
+  }
+]
