@@ -12,7 +12,7 @@ use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_s
 use crate::components::{
     AiPavilion, ContactShore, DeveloperLanyard3D, FilterableStackBento, GreetingPreloader,
     InteractiveItCultureLab, KrakatauParallaxHeroBg, MarqueeRibbon, ProjectFolderCard,
-    TypingRoleTicker,
+    TypingRoleTicker, WayParticleCanvas,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang};
@@ -42,6 +42,8 @@ fn App() -> impl IntoView {
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
     let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
     let (preloader_done, set_preloader_done) = signal(detect_reduced_motion());
+    let (pointer_x, set_pointer_x) = signal(-500.0_f64);
+    let (pointer_y, set_pointer_y) = signal(-500.0_f64);
 
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
@@ -129,11 +131,30 @@ fn App() -> impl IntoView {
     let owner_name = cv_profile.name.clone();
     let owner_bio = cv_profile.bio.clone();
 
+    let on_hero_move = move |ev: web_sys::MouseEvent| {
+        if !reduced_motion.get() {
+            set_pointer_x.set(ev.client_x() as f64);
+            set_pointer_y.set(ev.client_y() as f64);
+        }
+    };
+
     view! {
         <div
             class="app-shell"
             class:reduced-motion=move || reduced_motion.get()
+            on:mousemove=on_hero_move
         >
+            <div
+                class="cursor-halo"
+                style=move || {
+                    format!(
+                        "transform: translate3d({:.0}px, {:.0}px, 0);",
+                        pointer_x.get() - 180.0,
+                        pointer_y.get() - 180.0
+                    )
+                }
+                aria-hidden="true"
+            ></div>
             <GreetingPreloader
                 done=preloader_done
                 set_done=set_preloader_done
@@ -189,6 +210,11 @@ fn App() -> impl IntoView {
 
             // HERO: CLEAN SCENIC KRAKATAU PARALLAX + GLASS 3D LANYARD
             <section id="top" class="band-hero">
+                <WayParticleCanvas
+                    reduced_motion=reduced_motion
+                    pointer_x=pointer_x
+                    pointer_y=pointer_y
+                />
                 <KrakatauParallaxHeroBg
                     scroll_progress=scroll_progress
                     reduced_motion=reduced_motion

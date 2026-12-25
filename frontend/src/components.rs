@@ -58,6 +58,131 @@ pub fn GreetingPreloader(
     }
 }
 
+/// Interactive 60fps Canvas 2D Way-River & Constellation Particle Field (Rust/WASM).
+/// Connects nearby gold/cyan nodes and reacts to pointer movement; disabled when `reduced_motion` is true.
+#[component]
+pub fn WayParticleCanvas(
+    reduced_motion: ReadSignal<bool>,
+    pointer_x: ReadSignal<f64>,
+    pointer_y: ReadSignal<f64>,
+) -> impl IntoView {
+    let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
+
+    Effect::new(move |_| {
+        if reduced_motion.get() {
+            return;
+        }
+        let Some(canvas_el) = canvas_ref.get() else {
+            return;
+        };
+        let canvas: web_sys::HtmlCanvasElement = canvas_el;
+        let Some(win) = web_sys::window() else {
+            return;
+        };
+        let w = win.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(1200.0);
+        let h = win.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(800.0);
+        canvas.set_width(w as u32);
+        canvas.set_height(h as u32);
+
+        let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
+            return;
+        };
+        let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
+            return;
+        };
+
+        // 28 lightweight particles (fast 60fps even on mid-tier devices)
+        let mut pts: Vec<(f64, f64, f64, f64, bool)> = (0..28)
+            .map(|i| {
+                let fi = i as f64;
+                let x = ((fi * 173.3) % w).abs();
+                let y = ((fi * 97.7) % h).abs();
+                let vx = ((fi % 5.0) - 2.0) * 0.18;
+                let vy = 0.22 + (fi % 4.0) * 0.08;
+                (x, y, vx, vy, i % 3 == 0)
+            })
+            .collect();
+
+        let raf_cb: std::rc::Rc<std::cell::RefCell<Option<wasm_bindgen::closure::Closure<dyn FnMut()>>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(None));
+        let raf_cb_clone = raf_cb.clone();
+        let win_clone = win.clone();
+
+        *raf_cb.borrow_mut() = Some(wasm_bindgen::closure::Closure::new(move || {
+            if reduced_motion.get_untracked() {
+                return;
+            }
+            let cw = canvas.width() as f64;
+            let ch = canvas.height() as f64;
+            ctx.clear_rect(0.0, 0.0, cw, ch);
+
+            let mx = pointer_x.get_untracked();
+            let my = pointer_y.get_untracked();
+
+            for p in pts.iter_mut() {
+                p.0 += p.2;
+                p.1 += p.3;
+                if p.0 < 0.0 { p.0 = cw; }
+                if p.0 > cw { p.0 = 0.0; }
+                if p.1 > ch { p.1 = 0.0; }
+
+                // Gentle cursor attraction/ripple
+                let dx = mx - p.0;
+                let dy = my - p.1;
+                let dist2 = dx * dx + dy * dy;
+                if dist2 < 22000.0 && dist2 > 4.0 {
+                    p.0 += dx * 0.008;
+                    p.1 += dy * 0.008;
+                }
+            }
+
+            // Draw connecting lines
+            ctx.set_line_width(0.8);
+            for i in 0..pts.len() {
+                for j in (i + 1)..pts.len() {
+                    let dx = pts[i].0 - pts[j].0;
+                    let dy = pts[i].1 - pts[j].1;
+                    let d2 = dx * dx + dy * dy;
+                    if d2 < 19000.0 {
+                        let alpha = (1.0 - d2 / 19000.0) * 0.28;
+                        ctx.set_stroke_style_str(&format!("rgba(34, 211, 238, {alpha:.2})"));
+                        ctx.begin_path();
+                        ctx.move_to(pts[i].0, pts[i].1);
+                        ctx.line_to(pts[j].0, pts[j].1);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // Draw nodes
+            for p in pts.iter() {
+                ctx.set_fill_style_str(if p.4 {
+                    "rgba(245, 196, 81, 0.78)"
+                } else {
+                    "rgba(34, 211, 238, 0.65)"
+                });
+                ctx.begin_path();
+                let _ = ctx.arc(p.0, p.1, if p.4 { 2.4 } else { 1.8 }, 0.0, std::f64::consts::TAU);
+                ctx.fill();
+            }
+
+            if let Some(cb) = raf_cb_clone.borrow().as_ref() {
+                let _ = win_clone.request_animation_frame(cb.as_ref().unchecked_ref());
+            }
+        }));
+
+        if let Some(cb) = raf_cb.borrow().as_ref() {
+            let _ = win.request_animation_frame(cb.as_ref().unchecked_ref());
+        };
+    });
+
+    view! {
+        <Show when=move || !reduced_motion.get()>
+            <canvas node_ref=canvas_ref class="way-canvas" aria-hidden="true"></canvas>
+        </Show>
+    }
+}
+
 /// Atmospheric Krakatau Ridge + Subtle Way Horizon + Floating Aksara Particles (ekawahyu style).
 #[component]
 pub fn KrakatauParallaxHeroBg(

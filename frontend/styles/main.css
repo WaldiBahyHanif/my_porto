@@ -11,7 +11,7 @@
   --cyan: #22d3ee;
   --emerald: #10b981;
   --violet: #a78bfa;
-  --font-display: "Syne", system-ui, sans-serif;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -63,6 +63,28 @@ textarea:focus-visible {
 .app-shell {
   position: relative;
   overflow-x: clip;
+}
+
+.cursor-halo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.11), rgba(245, 196, 81, 0.04) 45%, transparent 70%);
+  will-change: transform;
+}
+
+.way-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .container {
@@ -370,12 +392,12 @@ textarea:focus-visible {
 }
 
 .hero-title {
-  margin: 0 0 1.2rem;
+  margin: 0 0 1.1rem;
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(2.4rem, 5.2vw, 4.3rem);
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 4.8vw, 3.85rem);
+  line-height: 1.14;
+  letter-spacing: -0.025em;
   color: var(--ink-main);
 }
 
@@ -1401,6 +1423,16 @@ textarea {
   .chat-form,
   .pantun-form {
     flex-direction: column;
+  }
+}
+
+.reduced-motion .cursor-halo {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .cursor-halo {
+    display: none;
   }
 }
 
