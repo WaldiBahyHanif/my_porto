@@ -96,7 +96,7 @@ fn App() -> impl IntoView {
         if let Some(doc) = window.document() {
             let nodes = doc.get_elements_by_class_name("reveal-on-scroll");
             let opts = web_sys::IntersectionObserverInit::new();
-            opts.set_threshold(&wasm_bindgen::JsValue::from_f64(0.12));
+            opts.set_threshold(&wasm_bindgen::JsValue::from_f64(0.01));
 
             let io_cb = Closure::<dyn Fn(Vec<web_sys::IntersectionObserverEntry>)>::new(
                 move |entries: Vec<web_sys::IntersectionObserverEntry>| {

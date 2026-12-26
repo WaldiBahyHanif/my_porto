@@ -1065,10 +1065,10 @@ textarea:focus-visible {
 
 /* ===== Scroll-Triggered Reveal ===== */
 .reveal-on-scroll {
-  opacity: 0;
-  transform: translate3d(0, 26px, 0);
-  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.12;
+  transform: translate3d(0, 20px, 0);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-on-scroll.is-visible {
