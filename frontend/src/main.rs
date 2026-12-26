@@ -2,6 +2,7 @@ mod api;
 mod components;
 mod data;
 mod i18n;
+mod icons;
 
 use leptos::prelude::*;
 use wasm_bindgen::closure::Closure;
@@ -10,12 +11,14 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
-    AiPavilion, AksaraByteLab, ContactShore, FilterableStackBento, GreetingPreloader,
-    HeroPortraitCard, ProjectBentoCard, Real3DGeometryCanvas, RotatingRoleTicker,
-    WayJourneyTracker,
+    AiPavilion, AksaraByteLab, ContactShore, CredentialsGridWithModal, FilterableIconStack,
+    FrostWipePreloader, HeroTapisSnowglobe, Interactive3DCrystalCard, KineticSectionHeading,
+    LiveTypewriterRole, ShowcaseProjectsSection, TapisPostcardAbout, WayFlightJourney,
+    ZigZagHowIWork,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
-use crate::i18n::{get_copy, Lang, CERTIFICATIONS};
+use crate::i18n::{get_copy, Lang};
+use crate::icons::social_icon;
 
 fn detect_reduced_motion() -> bool {
     let Some(window) = web_sys::window() else {
@@ -27,13 +30,13 @@ fn detect_reduced_motion() -> bool {
         .flatten()
         .map(|m| m.matches())
         .unwrap_or(false);
-    let coarse_small = window
-        .match_media("(max-width: 480px) and (pointer: coarse)")
+    let coarse_tiny = window
+        .match_media("(max-width: 420px) and (pointer: coarse)")
         .ok()
         .flatten()
         .map(|m| m.matches())
         .unwrap_or(false);
-    prefers_reduced || coarse_small
+    prefers_reduced || coarse_tiny
 }
 
 #[component]
@@ -42,8 +45,8 @@ fn App() -> impl IntoView {
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
     let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
     let (preloader_done, set_preloader_done) = signal(detect_reduced_motion());
-    let (pointer_x, set_pointer_x) = signal(600.0_f64);
-    let (pointer_y, set_pointer_y) = signal(400.0_f64);
+    let (pointer_x, set_pointer_x) = signal(640.0_f64);
+    let (pointer_y, set_pointer_y) = signal(380.0_f64);
 
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
@@ -94,10 +97,11 @@ fn App() -> impl IntoView {
         let _ = window.add_event_listener_with_callback("scroll", cb.as_ref().unchecked_ref());
         cb.forget();
 
+        // Fire-once IntersectionObserver for .reveal-on-scroll elements
         if let Some(doc) = window.document() {
             let nodes = doc.get_elements_by_class_name("reveal-on-scroll");
             let opts = web_sys::IntersectionObserverInit::new();
-            opts.set_threshold(&wasm_bindgen::JsValue::from_f64(0.01));
+            opts.set_threshold(&wasm_bindgen::JsValue::from_f64(0.04));
 
             let io_cb = Closure::<dyn Fn(Vec<web_sys::IntersectionObserverEntry>)>::new(
                 move |entries: Vec<web_sys::IntersectionObserverEntry>| {
@@ -131,68 +135,74 @@ fn App() -> impl IntoView {
 
     view! {
         <div
-            class="app-shell"
+            class="site-root"
             class:reduced-motion=move || reduced_motion.get()
             on:mousemove=on_pointer_move
         >
-            <div class="ambient-corner-glow" aria-hidden="true"></div>
-
-            <GreetingPreloader
+            // Interactive Frost-Wipe Opening Curtain (enjuen signature)
+            <FrostWipePreloader
                 done=preloader_done
                 set_done=set_preloader_done
+                lang=lang
                 reduced_motion=reduced_motion
             />
 
-            // Top Scroll Progress Bar
-            <div class="scroll-progress-bar" aria-hidden="true">
+            // Fixed Scroll Progress Rail
+            <div class="top-progress-track" aria-hidden="true">
                 <div
-                    class="scroll-progress-fill"
+                    class="top-progress-bar"
                     style=move || format!("transform: scaleX({:.4});", scroll_progress.get())
                 ></div>
             </div>
 
-            // Clean Matte Floating Header (zaki-ramadhan style)
-            <header class="top-nav-wrap">
-                <div class="top-nav">
-                    <a href="#top" class="brand-mark">
-                        <span class="brand-glyph" aria-hidden="true">"ꤰ"</span>
-                        <span class="brand-text">"Waldi."</span>
+            // Tactile Floating Top Navigation
+            <header class="navbar-shell">
+                <div class="navbar-inner">
+                    <a href="#top" class="brand-logo">
+                        <span class="hex-crystal-badge" aria-hidden="true">"ꤰ"</span>
+                        <span class="brand-wordmark">
+                            "Waldi"
+                            <span class="brand-dot">"."</span>
+                        </span>
                     </a>
 
-                    <nav class="nav-links" aria-label="Navigasi utama">
-                        <a href="#journey">{move || get_copy(lang.get()).nav_about}</a>
-                        <a href="#stack">"Stack"</a>
-                        <a href="#workflow">"Workflow"</a>
+                    <nav class="primary-nav" aria-label="Navigasi bagian">
+                        <a href="#about">{move || get_copy(lang.get()).nav_about}</a>
+                        <a href="#journey">{move || get_copy(lang.get()).nav_journey}</a>
+                        <a href="#stack">{move || get_copy(lang.get()).nav_stack}</a>
                         <a href="#projects">{move || get_copy(lang.get()).nav_projects}</a>
-                        <a href="#credentials">"Certs"</a>
+                        <a href="#lab">{move || get_copy(lang.get()).nav_lab}</a>
                         <a href="#assistant">{move || get_copy(lang.get()).nav_assistant}</a>
+                        <a href="#contact">{move || get_copy(lang.get()).nav_contact}</a>
                     </nav>
 
-                    <div class="header-controls">
-                        <div class="lang-switcher" role="group" aria-label="Pilih bahasa">
+                    <div class="nav-right-controls">
+                        <div class="lang-pill-group" role="group" aria-label="Pilih bahasa">
                             {[Lang::Id, Lang::En, Lang::Lampung]
                                 .into_iter()
-                                .map(|option| {
+                                .map(|opt| {
                                     view! {
                                         <button
                                             type="button"
-                                            class="lang-btn"
-                                            class:is-active=move || lang.get() == option
-                                            aria-pressed=move || (lang.get() == option).to_string()
-                                            on:click=move |_| set_lang.set(option)
+                                            class="lang-chip"
+                                            class:is-active=move || lang.get() == opt
+                                            aria-pressed=move || (lang.get() == opt).to_string()
+                                            on:click=move |_| set_lang.set(opt)
                                         >
-                                            {option.label()}
+                                            {opt.label()}
                                         </button>
                                     }
                                 })
                                 .collect_view()}
                         </div>
+
                         <button
                             type="button"
-                            class="motion-toggle"
+                            class="lite-motion-btn"
                             class:is-active=move || reduced_motion.get()
                             aria-pressed=move || reduced_motion.get().to_string()
                             on:click=move |_| set_reduced_motion.update(|v| *v = !*v)
+                            title="Toggle reduced motion"
                         >
                             {move || get_copy(lang.get()).motion_lite_label}
                         </button>
@@ -200,212 +210,276 @@ fn App() -> impl IntoView {
                 </div>
             </header>
 
-            <main class="container main-flow">
-                // ===== SECTION 1: SPLIT BENTO HERO (ZAKI SIGNATURE) =====
-                <section id="top" class="hero-bento-section">
-                    <div class="hero-bento-grid">
-                        <div class="bento-card hero-bio-card">
-                            <RotatingRoleTicker reduced_motion=reduced_motion />
+            // ===== HERO STAGE (ENJUEN CENTERED SNOWGLOBE PORTAL + ZAKI SVG ACTIONS) =====
+            <section id="top" class="hero-stage">
+                // Off-main-thread CSS ambient falling golden sparks & stars
+                <div class="hero-starfield" aria-hidden="true">
+                    <span class="ambient-spark s1"></span>
+                    <span class="ambient-spark s2"></span>
+                    <span class="ambient-spark s3"></span>
+                    <span class="ambient-spark s4"></span>
+                    <span class="ambient-spark s5"></span>
+                    <span class="ambient-spark s6"></span>
+                    <span class="ambient-spark s7"></span>
+                    <span class="ambient-spark s8"></span>
+                    <span class="ambient-aksara a1">"ꤰ"</span>
+                    <span class="ambient-aksara a2">"ꤱ"</span>
+                    <span class="ambient-aksara a3">"ꤾ"</span>
+                    <span class="ambient-aksara a4">"ꥁ"</span>
+                </div>
 
-                            <h1 class="hero-name">
-                                "Waldi Bahy "
-                                <span class="gold-text">"Hanif Ramadhani"</span>
-                            </h1>
+                <div class="container hero-center-stack">
+                    <HeroTapisSnowglobe lang=lang reduced_motion=reduced_motion />
 
-                            <p class="hero-desc">{move || get_copy(lang.get()).hero_subtitle}</p>
+                    <h1 class="hero-fullname">"Waldi Bahy Hanif Ramadhani"</h1>
 
-                            <Show when=move || lang.get().needs_cultural_review()>
-                                <p class="review-banner">
-                                    {move || get_copy(lang.get()).cultural_review_badge}
-                                </p>
-                            </Show>
+                    <LiveTypewriterRole reduced_motion=reduced_motion />
 
-                            <div class="hero-cta-row">
-                                <a href="#projects" class="btn-emerald">
-                                    {move || get_copy(lang.get()).hero_cta_projects}
-                                </a>
-                                <a href="#assistant" class="btn-ghost">
-                                    {move || get_copy(lang.get()).hero_cta_chat}
-                                </a>
-                            </div>
+                    <p class="hero-statement">
+                        {move || get_copy(lang.get()).hero_lead_prefix}
+                        <strong class="hl-emerald">{move || get_copy(lang.get()).hero_lead_hl1}</strong>
+                        {move || get_copy(lang.get()).hero_lead_mid}
+                        <strong class="hl-crimson">{move || get_copy(lang.get()).hero_lead_hl2}</strong>
+                        {move || get_copy(lang.get()).hero_lead_suffix}
+                    </p>
 
-                            <div class="social-tiles">
-                                <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer" class="social-pill">"GitHub ↗"</a>
-                                <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer" class="social-pill">"LinkedIn ↗"</a>
-                                <a href="mailto:waldibahyhaniframadhani@gmail.com" class="social-pill">"Email ↗"</a>
-                            </div>
-                        </div>
+                    <Show when=move || lang.get().needs_cultural_review()>
+                        <p class="cultural-notice-pill">
+                            {move || get_copy(lang.get()).cultural_review_badge}
+                        </p>
+                    </Show>
 
-                        <HeroPortraitCard reduced_motion=reduced_motion />
+                    <div class="hero-cta-pair">
+                        <a href="#contact" class="neo-cta cta-emerald">
+                            <span>{move || get_copy(lang.get()).hero_cta_contact}</span>
+                            {social_icon("send")}
+                        </a>
+                        <a href="#projects" class="neo-cta cta-outline">
+                            <span>{move || get_copy(lang.get()).hero_cta_projects}</span>
+                        </a>
                     </div>
 
-                    <div class="kpi-strip">
-                        <div class="bento-card kpi-box">
-                            <strong>"UTY '24"</strong>
-                            <span>"S1 Informatika"</span>
-                        </div>
-                        <div class="bento-card kpi-box">
-                            <strong>"Asah 2026"</strong>
-                            <span>"Dicoding × GoTo"</span>
-                        </div>
-                        <div class="bento-card kpi-box">
-                            <strong>"5"</strong>
-                            <span>"Dicoding Certifications"</span>
-                        </div>
-                        <div class="bento-card kpi-box">
-                            <strong>"15+"</strong>
-                            <span>"AI, Backend & Systems"</span>
-                        </div>
+                    // Crisp Rounded-Square SVG Social Buttons (zaki-ramadhan signature!)
+                    <div class="hero-icon-bar" aria-label="Tautan profil">
+                        <a
+                            href="https://github.com/WaldiBahyHanif"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="icon-sq-btn"
+                            aria-label="GitHub WaldiBahyHanif"
+                            title="GitHub"
+                        >
+                            {social_icon("github")}
+                        </a>
+                        <a
+                            href="https://www.linkedin.com/in/waldi-bahy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="icon-sq-btn"
+                            aria-label="LinkedIn Waldi Bahy"
+                            title="LinkedIn"
+                        >
+                            {social_icon("linkedin")}
+                        </a>
+                        <a
+                            href="mailto:waldibahyhaniframadhani@gmail.com"
+                            class="icon-sq-btn"
+                            aria-label="Email Waldi"
+                            title="Email"
+                        >
+                            {social_icon("mail")}
+                        </a>
                     </div>
-                </section>
+                </div>
 
-                // ===== SECTION 2: INTERACTIVE "WAY" JOURNEY TRACKER (ENJUEN SIGNATURE) =====
-                <section id="journey" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"01 · JOURNEY"</span>
-                        <h2>"Educational & Engineering Journey"</h2>
-                    </div>
-                    <WayJourneyTracker lang=lang />
-                </section>
+                // Subtle Lampung Krakatau & Siger geometric horizon silhouette
+                <svg class="hero-horizon-svg" viewBox="0 0 1440 96" preserveAspectRatio="none" aria-hidden="true">
+                    <path
+                        d="M0,96 L0,64 L180,44 L340,72 L520,28 L720,62 L910,22 L1120,66 L1290,38 L1440,68 L1440,96 Z"
+                        fill="rgba(14, 20, 34, 0.92)"
+                    />
+                </svg>
+            </section>
 
-                // ===== SECTION 3: FILTERABLE TECH STACK WITH COUNTS (ZAKI SIGNATURE) =====
-                <section id="stack" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"02 · CAPABILITIES"</span>
-                        <h2>{move || get_copy(lang.get()).skills_label}</h2>
-                    </div>
-                    <FilterableStackBento lang=lang skills=skills />
-                </section>
+            // ===== SECTION 2: POS TAPIS AIR-MAIL POSTCARD ABOUT =====
+            <section id="about" class="band band-alt">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="TABIK PUN"
+                        accent="emerald"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).nav_about}
+                    </KineticSectionHeading>
 
-                // ===== SECTION 4: CONNECTED DASHED-LINE "HOW I WORK" (ZAKI SIGNATURE) =====
-                <section id="workflow" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"03 · PROCESS"</span>
-                        <h2>"How I Build Systems"</h2>
-                    </div>
-                    <div class="bento-card workflow-bento reveal-on-scroll">
-                        <div class="workflow-pipeline">
-                            <div class="wf-node">
-                                <span class="wf-step-num">"01"</span>
-                                <strong>"Architecture & RLS"</strong>
-                                <p>"Merancang kontrak API, skema SQL, dan keamanan akses sejak awal."</p>
-                            </div>
-                            <div class="wf-connector" aria-hidden="true"></div>
-                            <div class="wf-node">
-                                <span class="wf-step-num">"02"</span>
-                                <strong>"AI & Back-End"</strong>
-                                <p>"Pipeline Python/TensorFlow, model serving REST API, dan integrasi Gen AI."</p>
-                            </div>
-                            <div class="wf-connector" aria-hidden="true"></div>
-                            <div class="wf-node">
-                                <span class="wf-step-num">"03"</span>
-                                <strong>"Rust / WASM UI"</strong>
-                                <p>"Antarmuka Leptos CSR ringan (< 200KB gzip) dengan animasi 60fps."</p>
-                            </div>
-                            <div class="wf-connector" aria-hidden="true"></div>
-                            <div class="wf-node">
-                                <span class="wf-step-num">"04"</span>
-                                <strong>"CI/CD & Ship"</strong>
-                                <p>"Pengujian otomatis, GitHub Actions, dan deploy serverless ke Vercel."</p>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                    <TapisPostcardAbout lang=lang />
+                </div>
+            </section>
 
-                // ===== SECTION 5: 3D INTERACTIVE CANVAS & AKSARA LAMPUNG LAB =====
-                <section id="lab" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"04 · INTERACTIVE 3D × LAMPUNG LAB"</span>
-                        <h2>"Real-Time 3D WebAssembly & Had Lampung"</h2>
-                    </div>
-                    <div class="two-col-grid">
-                        <div class="bento-card canvas-card reveal-on-scroll">
-                            <span class="section-eyebrow">"RUST / WASM · 60FPS 3D PROJECTION"</span>
-                            <h3>"Interactive 3D Icosahedron"</h3>
-                            <p class="card-sub">"Gerakkan kursor atau scroll halaman untuk memutar geometri 3D secara real-time."</p>
-                            <div class="canvas-stage">
-                                <Real3DGeometryCanvas
-                                    reduced_motion=reduced_motion
-                                    pointer_x=pointer_x
-                                    pointer_y=pointer_y
-                                    scroll_progress=scroll_progress
-                                />
-                            </div>
-                        </div>
+            // ===== SECTION 3: INTERACTIVE FLIGHT ROUTE & MILESTONE TIMELINE =====
+            <section id="journey" class="band band-deep">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="THE JOURNEY"
+                        accent="gold"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).journey_heading}
+                    </KineticSectionHeading>
 
+                    <WayFlightJourney lang=lang reduced_motion=reduced_motion />
+                </div>
+            </section>
+
+            // ===== SECTION 4: FILTERABLE SVG ICON TECH STACK =====
+            <section id="stack" class="band band-alt">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="CAPABILITIES"
+                        accent="emerald"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).stack_heading}
+                    </KineticSectionHeading>
+
+                    <FilterableIconStack skills=skills />
+                </div>
+            </section>
+
+            // ===== SECTION 5: ZIG-ZAG CONNECTED DASHED-LINE WORKFLOW (ZAKI SIGNATURE) =====
+            <section id="workflow" class="band band-deep">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="HOW I WORK"
+                        accent="gold"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).workflow_heading}
+                    </KineticSectionHeading>
+
+                    <ZigZagHowIWork />
+                </div>
+            </section>
+
+            // ===== SECTION 6: FEATURED PROJECTS WITH ARCHITECTURAL SCHEMATICS =====
+            <section id="projects" class="band band-alt">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="SHIPPED"
+                        accent="crimson"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).projects_heading}
+                    </KineticSectionHeading>
+
+                    <ShowcaseProjectsSection projects=projects lang=lang />
+                </div>
+            </section>
+
+            // ===== SECTION 7: INTERACTIVE 3D CRYSTAL & HAD LAMPUNG UTF-8 LAB =====
+            <section id="lab" class="band band-deep">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="3D × AKSARA"
+                        accent="gold"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).lab_section_heading}
+                    </KineticSectionHeading>
+
+                    <div class="two-col-panels">
+                        <Interactive3DCrystalCard
+                            reduced_motion=reduced_motion
+                            pointer_x=pointer_x
+                            pointer_y=pointer_y
+                            scroll_progress=scroll_progress
+                        />
                         <AksaraByteLab lang=lang />
                     </div>
-                </section>
+                </div>
+            </section>
 
-                // ===== SECTION 6: SELECTED PROJECTS =====
-                <section id="projects" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"05 · SELECTED WORKS"</span>
-                        <h2>{move || get_copy(lang.get()).section_projects_title}</h2>
-                    </div>
-                    <div class="projects-bento-grid">
-                        <For
-                            each=move || projects.get().into_iter().enumerate()
-                            key=|(_, p)| p.id.clone()
-                            children=move |(idx, project)| {
-                                view! { <ProjectBentoCard index=idx project=project lang=lang /> }
-                            }
-                        />
-                    </div>
-                </section>
+            // ===== SECTION 8: VERIFIED DICODING CREDENTIALS =====
+            <section id="credentials" class="band band-alt">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="CREDENTIALS"
+                        accent="emerald"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).certs_heading}
+                    </KineticSectionHeading>
 
-                // ===== SECTION 7: CREDENTIALS I'VE EARNED (ZAKI SIGNATURE) =====
-                <section id="credentials" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"06 · CREDENTIALS"</span>
-                        <h2>{move || get_copy(lang.get()).certs_label}</h2>
-                    </div>
-                    <div class="certs-bento-grid">
-                        {CERTIFICATIONS
-                            .iter()
-                            .enumerate()
-                            .map(|(i, cert)| {
-                                view! {
-                                    <div class="bento-card cert-bento-card reveal-on-scroll">
-                                        <span class="cert-idx">{format!("{:02}", i + 1)}</span>
-                                        <h3>{*cert}</h3>
-                                        <span class="cert-issuer">"Dicoding Indonesia · Verified Track"</span>
-                                    </div>
-                                }
-                            })
-                            .collect_view()}
-                    </div>
-                </section>
+                    <CredentialsGridWithModal lang=lang />
+                </div>
+            </section>
 
-                // ===== SECTION 8: AI ASSISTANT, PANTUN & CONTACT =====
-                <section id="assistant" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"07 · SERVERLESS AI & BALAI ADAT"</span>
-                        <h2>{move || get_copy(lang.get()).section_ai_title}</h2>
-                    </div>
+            // ===== SECTION 9: SERVERLESS AI ASSISTANT & PANTUN =====
+            <section id="assistant" class="band band-deep">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="ASK & PANTUN"
+                        accent="gold"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).ai_heading}
+                    </KineticSectionHeading>
+
                     <AiPavilion lang=lang />
-                </section>
+                </div>
+            </section>
 
-                <section id="contact" class="flow-section">
-                    <div class="section-header reveal-on-scroll">
-                        <span class="section-eyebrow">"08 · CONNECT"</span>
-                        <h2>{move || get_copy(lang.get()).section_contact_title}</h2>
-                    </div>
+            // ===== SECTION 10: CONTACT FORM & PUBLIC GUESTBOOK =====
+            <section id="contact" class="band band-alt">
+                <div class="container">
+                    <KineticSectionHeading
+                        watermark="LET'S TALK"
+                        accent="emerald"
+                        scroll_progress=scroll_progress
+                        reduced_motion=reduced_motion
+                    >
+                        {move || get_copy(lang.get()).contact_heading}
+                    </KineticSectionHeading>
+
                     <ContactShore lang=lang />
-                </section>
-            </main>
+                </div>
+            </section>
 
+            // Footer
             <footer class="site-footer">
-                <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
-                <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
-                <div class="footer-links">
-                    <a href="mailto:waldibahyhaniframadhani@gmail.com">"waldibahyhaniframadhani@gmail.com"</a>
-                    <span>"·"</span>
-                    <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer">"GitHub"</a>
-                    <span>"·"</span>
-                    <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer">"LinkedIn"</a>
+                <div class="container footer-inner">
+                    <h2 class="footer-headline">{move || get_copy(lang.get()).footer_cta}</h2>
+                    <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
+                    <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
+                    <div class="footer-bottom-bar">
+                        <span>"© 2026 Waldi Bahy Hanif Ramadhani · Built with Rust, Leptos & WebAssembly"</span>
+                        <div class="footer-quick-links">
+                            <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer">"GitHub"</a>
+                            <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer">"LinkedIn"</a>
+                            <a href="mailto:waldibahyhaniframadhani@gmail.com">"Email"</a>
+                        </div>
+                    </div>
                 </div>
             </footer>
+
+            // Floating Scroll-to-Top Button (enjuen & zaki signature)
+            <a
+                href="#top"
+                class="floating-top-btn"
+                class:is-shown={move || scroll_progress.get() > 0.1}
+                aria-label="Kembali ke atas"
+                title="Back to top"
+            >
+                {social_icon("arrow-up")}
+            </a>
         </div>
     }
 }

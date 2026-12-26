@@ -50,20 +50,19 @@ Gemini setelah reservasi tetap dihitung. Kuota ini tidak menjamin kuota global G
 
 # Keputusan frontend • 25 Desember 2026
 
-## Pilihan 3D: CSS 3D Transforms + Rust/Leptos Interop (bukan Three.js)
+## Pilihan 3D: Proyeksi 3D Real-Time di `<canvas>` melalui Rust/WASM + Motion CSS Komposit GPU (bukan Three.js)
 
-- **Keputusan**: Menggunakan **CSS 3D Transforms** (`perspective`, `transform-style: preserve-3d`, `rotateX`, `rotateY`, `translateZ`) yang digerakkan sinyal reaktif Leptos (`web-sys` mouse events) untuk `SigerMedallion3D` dan `ProjectCard3D`, serta SVG + animasi CSS (`transform` & `opacity` saja) untuk motif Kain Tapis, hujan Aksara Lampung, dan aliran sungai *Way*.
+- **Keputusan**: Menggunakan proyeksi matriks 3D real-time 60fps langsung dari Rust/WASM (`web-sys::CanvasRenderingContext2d` untuk *Tapis Crystal 3D Lattice* dan kubah partikel *Interactive Tapis Snowglobe*), dipadukan dengan lapisan pembuka interaktif *Frost-Wipe Canvas*, rute perjalanan interaktif SVG (*Way Flight Route*), konektor zig-zag bergaris putus-putus bergerak, serta animasi CSS yang hanya menyentuh `transform` dan `opacity`.
 - **Alasan**:
-  1. Menjaga ukuran bundel WASM terkompresi jauh di bawah target 1 MB (bundel Three.js menambah ~600 KB JS dan konteks WebGL).
-  2. Menghindari kompilasi shader WebGL dan konsumsi baterai berlebih di HP menengah sehingga animasi tetap ~60 fps.
-  3. Fallback statis untuk `prefers-reduced-motion: reduce`, layar sentuh kecil (`(max-width: 480px) and (pointer: coarse)`), serta tombol manual *Mode Gerak Ringan* berjalan langsung tanpa overhead GPU.
+  1. Menjaga ukuran bundel WASM terkompresi tetap sekitar ~165 KB gzip (jauh di bawah target 1 MB; Three.js akan menambah ~600 KB JS).
+  2. Animasi latar kontinyu berjalan di luar *main thread* memakai CSS `@keyframes`, sementara interaksi dinamis (guncangan kubah partikel, rotasi kristal 3D terhadap kursor & scroll) memakai `requestAnimationFrame` dengan penghentian otomatis ketika `prefers-reduced-motion: reduce` atau tombol *Gerak Ringan* aktif.
 
 ## Skill Antigravity yang Dipakai
 
-Hanya skill yang relevan dengan desain dan antarmuka frontend yang digunakan:
-- `frontend-design`: Dipakai untuk menyusun identitas visual khas Lampung (*Kain Tapis* obsidian-emas-merah, pasangan tipografi `Cinzel` + `Plus Jakarta Sans` + `JetBrains Mono`, struktur aliran sungai *Way*, dan salinan teks yang jelas).
-
-Skill lain yang tidak relevan (seperti framework React/Next.js atau database backend) sengaja tidak dijalankan.
+Hanya tiga skill yang relevan dengan desain visual, rekayasa animasi, dan kualitas penulisan yang dijalankan:
+- `frontend-design`: Menyusun sistem token warna kontras tinggi (`#090D16` deep indigo-obsidian, `#F5B731` emas tapis, `#10B981` emerald produksi, `#F43F5E` merah tapis), tipografi (`Syne` + `Plus Jakarta Sans` + `JetBrains Mono`), *watermark* kinetik berkerangka besar, kartu pos *Pos Tapis*, dan tata letak terstruktur terinspirasi `enjuen.vercel.app` serta `zaki-ramadhan.github.io/zaki-portfolio/`.
+- `animate`: Menerapkan kurva `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`), pelarangan `transition: all` / `scale(0)` / `ease-in`, stagger `40–70ms`, pembatasan `:hover` pada `@media (hover: hover) and (pointer: fine)`, serta dukungan penuh `prefers-reduced-motion`.
+- `anti-ai-slop-writing`: Memastikan seluruh salinan profil, rute perjalanan, dan deskripsi proyek memakai fakta konkret (UTY 2024, Asah 2026 Dicoding × GoTo, ukuran binary 165 KB WASM) dengan variasi struktur kalimat alami tanpa kosakata klise AI.
 
 ## Konten Budaya & `needs_review`
 
