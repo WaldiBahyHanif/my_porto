@@ -50,19 +50,19 @@ Gemini setelah reservasi tetap dihitung. Kuota ini tidak menjamin kuota global G
 
 # Keputusan frontend • 25 Desember 2026
 
-## Pilihan 3D: Proyeksi 3D Real-Time di `<canvas>` melalui Rust/WASM + Motion CSS Komposit GPU (bukan Three.js)
+## Pilihan 3D: Proyeksi 3D Prismatik & Torus Knot di `<canvas>` melalui Rust/WASM + Fluid Aurora Glass Motion (bukan Three.js)
 
-- **Keputusan**: Menggunakan proyeksi matriks 3D real-time 60fps langsung dari Rust/WASM (`web-sys::CanvasRenderingContext2d` untuk *Tapis Crystal 3D Lattice* dan kubah partikel *Interactive Tapis Snowglobe*), dipadukan dengan lapisan pembuka interaktif *Frost-Wipe Canvas*, rute perjalanan interaktif SVG (*Way Flight Route*), konektor zig-zag bergaris putus-putus bergerak, serta animasi CSS yang hanya menyentuh `transform` dan `opacity`.
+- **Keputusan**: Menggunakan proyeksi matriks 3D berwarna (*Prismatic Icosahedron* dan *3D Torus Knot*) serta pita sutra aliran sungai *Way* 60fps langsung dari Rust/WASM (`web-sys::CanvasRenderingContext2d`), dipadukan dengan bola cahaya *Aurora Mesh*, patung potret *Liquid-Glass Morphing* 3D, pita *Dual Kinetic Marquee* dua arah, garis waktu aliran sungai yang bergerak mengikuti posisi scroll, dan kartu kaca buram (*frosted glass*) berfitur *3D cursor spotlight tilt* tanpa gaya neo-brutalism.
 - **Alasan**:
-  1. Menjaga ukuran bundel WASM terkompresi tetap sekitar ~165 KB gzip (jauh di bawah target 1 MB; Three.js akan menambah ~600 KB JS).
-  2. Animasi latar kontinyu berjalan di luar *main thread* memakai CSS `@keyframes`, sementara interaksi dinamis (guncangan kubah partikel, rotasi kristal 3D terhadap kursor & scroll) memakai `requestAnimationFrame` dengan penghentian otomatis ketika `prefers-reduced-motion: reduce` atau tombol *Gerak Ringan* aktif.
+  1. Menjaga ukuran bundel WASM terkompresi tetap sekitar ~215 KB gzip (jauh di bawah batas 1 MB).
+  2. Animasi latar kontinyu (*aurora orbs*, *liquid portrait morph*, *dual marquee*) berjalan mulus di luar *main thread* melalui GPU `transform` dan `opacity`, sementara kanvas interaktif otomatis berhenti ketika `prefers-reduced-motion: reduce` atau tombol *Lite* diaktifkan.
 
 ## Skill Antigravity yang Dipakai
 
 Hanya tiga skill yang relevan dengan desain visual, rekayasa animasi, dan kualitas penulisan yang dijalankan:
-- `frontend-design`: Menyusun sistem token warna kontras tinggi (`#090D16` deep indigo-obsidian, `#F5B731` emas tapis, `#10B981` emerald produksi, `#F43F5E` merah tapis), tipografi (`Syne` + `Plus Jakarta Sans` + `JetBrains Mono`), *watermark* kinetik berkerangka besar, kartu pos *Pos Tapis*, dan tata letak terstruktur terinspirasi `enjuen.vercel.app` serta `zaki-ramadhan.github.io/zaki-portfolio/`.
-- `animate`: Menerapkan kurva `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`), pelarangan `transition: all` / `scale(0)` / `ease-in`, stagger `40–70ms`, pembatasan `:hover` pada `@media (hover: hover) and (pointer: fine)`, serta dukungan penuh `prefers-reduced-motion`.
-- `anti-ai-slop-writing`: Memastikan seluruh salinan profil, rute perjalanan, dan deskripsi proyek memakai fakta konkret (UTY 2024, Asah 2026 Dicoding × GoTo, ukuran binary 165 KB WASM) dengan variasi struktur kalimat alami tanpa kosakata klise AI.
+- `frontend-design`: Menyusun sistem visual *Prismatic Aurora & Frosted Liquid Glass* yang penuh warna (Sky Cyan `#06B6D4`, Orchid Violet `#7C3AED`, Coral Rose `#EC4899`, Lampung Amber `#F59E0B`, Mint Emerald `#10B981`) dalam dua mode (*Aurora Day* & *Cosmic Aurora Night*) dengan tipografi geometris `Outfit` + `Plus Jakarta Sans` + `JetBrains Mono` tanpa border kaku atau bayangan kotak neo-brutalism.
+- `animate`: Menerapkan kurva `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`), pembukaan tirai `clip-path`, pelarangan `transition: all` / `scale(0)` / `ease-in`, stagger `35–75ms`, pembatasan `:hover` pada `@media (hover: hover) and (pointer: fine)`, serta dukungan penuh `prefers-reduced-motion`.
+- `anti-ai-slop-writing`: Memastikan seluruh salinan profil, rute perjalanan, dan deskripsi proyek memakai fakta konkret (UTY 2024, Asah 2026 Dicoding × GoTo, ukuran binary WASM) dengan variasi struktur kalimat alami tanpa kosakata klise AI.
 
 ## Konten Budaya & `needs_review`
 

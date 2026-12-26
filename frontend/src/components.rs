@@ -11,166 +11,299 @@ use crate::data::{Project, Skill};
 use crate::i18n::{get_copy, CertRecord, Lang, AKSARA_LAMPUNG, CERTIFICATIONS};
 use crate::icons::{project_schematic, skill_icon, social_icon};
 
-/// Interactive "Wipe the Tapis Frost Glass" Canvas Preloader (enjuen signature).
-/// Allows tactile mouse/pointer wiping on a 2D canvas, has an instant Skip button,
-/// and gently auto-opens after 2.3s so visitors and automated checks never get stuck.
+/// Smooth Silk Aurora Opening Curtain (glides open via GPU clip-path, zero stiff boxes).
 #[component]
-pub fn FrostWipePreloader(
+pub fn SilkAuroraPreloader(
     done: ReadSignal<bool>,
     set_done: WriteSignal<bool>,
-    lang: ReadSignal<Lang>,
     reduced_motion: ReadSignal<bool>,
 ) -> impl IntoView {
-    let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
-    let (wipes, set_wipes) = signal(0_u32);
+    let greetings = ["Tabik Pun ✦", "Halo, Saya Waldi", "Applied AI × WebAssembly", "ꤰ · ꤱ · ꤲ"];
+    let (step, set_step) = signal(0_usize);
 
     Effect::new(move |_| {
         if reduced_motion.get() {
             set_done.set(true);
             return;
         }
-
-        if let Some(canvas) = canvas_ref.get() {
-            let win = web_sys::window();
-            let w = win
-                .as_ref()
-                .and_then(|w| w.inner_width().ok())
-                .and_then(|v| v.as_f64())
-                .unwrap_or(1280.0) as u32;
-            let h = win
-                .as_ref()
-                .and_then(|w| w.inner_height().ok())
-                .and_then(|v| v.as_f64())
-                .unwrap_or(800.0) as u32;
-            canvas.set_width(w.max(320));
-            canvas.set_height(h.max(480));
-
-            if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
-                    let fw = w as f64;
-                    let fh = h as f64;
-                    ctx.set_fill_style_str("rgba(13, 19, 33, 0.92)");
-                    ctx.fill_rect(0.0, 0.0, fw, fh);
-
-                    // Draw crystalline Lampung Tapis geometric corner threads
-                    ctx.set_stroke_style_str("rgba(245, 183, 49, 0.28)");
-                    ctx.set_line_width(1.4);
-                    for i in 0..10 {
-                        let off = (i as f64) * 34.0;
-                        ctx.begin_path();
-                        ctx.move_to(0.0, off);
-                        ctx.line_to(off * 1.4, 0.0);
-                        ctx.move_to(fw, fh - off);
-                        ctx.line_to(fw - off * 1.4, fh);
-                        ctx.stroke();
-                    }
-                }
-            }
-        }
-
         spawn_local(async move {
-            gloo_timers::future::TimeoutFuture::new(2200).await;
+            for i in 1..4 {
+                gloo_timers::future::TimeoutFuture::new(310).await;
+                if done.get_untracked() {
+                    return;
+                }
+                set_step.set(i);
+            }
+            gloo_timers::future::TimeoutFuture::new(340).await;
             set_done.set(true);
         });
     });
 
-    let on_wipe = move |ev: web_sys::MouseEvent| {
-        if done.get() {
+    view! {
+        <div
+            class="aurora-curtain"
+            class:is-open={move || done.get()}
+            aria-hidden={move || done.get().to_string()}
+            on:click=move |_| set_done.set(true)
+        >
+            <div class="curtain-orb orb-a" aria-hidden="true"></div>
+            <div class="curtain-orb orb-b" aria-hidden="true"></div>
+            <div class="curtain-center">
+                <span class="curtain-word">{move || greetings[step.get()]}</span>
+            </div>
+        </div>
+    }
+}
+
+/// Full-Viewport 60fps Interactive Flowing "Way" Aurora Silk Ribbons & Bokeh Stream.
+#[component]
+pub fn FluidAuroraStreamCanvas(
+    dark_mode: ReadSignal<bool>,
+    reduced_motion: ReadSignal<bool>,
+    pointer_x: ReadSignal<f64>,
+    pointer_y: ReadSignal<f64>,
+    scroll_progress: ReadSignal<f64>,
+) -> impl IntoView {
+    let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
+
+    Effect::new(move |_| {
+        if reduced_motion.get() {
             return;
         }
-        if let Some(canvas) = canvas_ref.get() {
-            if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
-                    let _ = ctx.set_global_composite_operation("destination-out");
-                    ctx.begin_path();
-                    let _ = ctx.arc(
-                        ev.client_x() as f64,
-                        ev.client_y() as f64,
-                        56.0,
-                        0.0,
-                        std::f64::consts::TAU,
-                    );
-                    ctx.fill();
+        let Some(canvas) = canvas_ref.get() else {
+            return;
+        };
+        let Some(win) = web_sys::window() else {
+            return;
+        };
+
+        let resize_to_win = |c: &web_sys::HtmlCanvasElement, w: &web_sys::Window| {
+            let width = w.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(1280.0) as u32;
+            let height = w.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(800.0) as u32;
+            c.set_width(width.clamp(320, 1920));
+            c.set_height(height.clamp(480, 1200));
+        };
+        resize_to_win(&canvas, &win);
+
+        let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
+            return;
+        };
+        let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
+            return;
+        };
+
+        #[derive(Clone, Copy)]
+        struct Bokeh {
+            nx: f64,
+            ny: f64,
+            speed: f64,
+            radius: f64,
+            hue_idx: u8,
+            phase: f64,
+        }
+
+        let mut dots: Vec<Bokeh> = (0..26)
+            .map(|i| {
+                let fi = i as f64;
+                Bokeh {
+                    nx: (fi * 0.137) % 1.0,
+                    ny: (fi * 0.293) % 1.0,
+                    speed: 0.00045 + (fi % 5.0) * 0.00016,
+                    radius: 3.0 + (fi % 4.0) * 2.2,
+                    hue_idx: (i % 4) as u8,
+                    phase: fi * 0.9,
+                }
+            })
+            .collect();
+
+        let mut t = 0.0_f64;
+        let raf_cb: std::rc::Rc<std::cell::RefCell<Option<Closure<dyn FnMut()>>>> =
+            std::rc::Rc::new(std::cell::RefCell::new(None));
+        let raf_clone = raf_cb.clone();
+        let win_clone = win.clone();
+
+        *raf_cb.borrow_mut() = Some(Closure::new(move || {
+            if !canvas.is_connected() || reduced_motion.get_untracked() {
+                return;
+            }
+            t += 0.018;
+            let cw = canvas.width() as f64;
+            let ch = canvas.height() as f64;
+            ctx.clear_rect(0.0, 0.0, cw, ch);
+
+            let is_dark = dark_mode.get_untracked();
+            let sp = scroll_progress.get_untracked();
+            let px_norm = (pointer_x.get_untracked() / cw.max(1.0)) - 0.5;
+            let py_norm = (pointer_y.get_untracked() / ch.max(1.0)) - 0.5;
+
+            // 3 flowing colorful "Way" river silk wave ribbons
+            let ribbons: [(&str, f64, f64, f64); 3] = if is_dark {
+                [
+                    ("rgba(56, 189, 248, 0.22)", 0.34, 48.0, 1.0),
+                    ("rgba(168, 85, 247, 0.20)", 0.54, 62.0, 1.35),
+                    ("rgba(244, 63, 94, 0.18)", 0.74, 44.0, 0.85),
+                ]
+            } else {
+                [
+                    ("rgba(14, 165, 233, 0.18)", 0.32, 46.0, 1.0),
+                    ("rgba(139, 92, 246, 0.16)", 0.54, 60.0, 1.35),
+                    ("rgba(245, 158, 11, 0.17)", 0.74, 44.0, 0.85),
+                ]
+            };
+
+            for (color, base_y, amp, freq) in ribbons {
+                ctx.begin_path();
+                ctx.set_stroke_style_str(color);
+                ctx.set_line_width(2.4);
+                let steps = 28;
+                for s in 0..=steps {
+                    let ratio = (s as f64) / (steps as f64);
+                    let x = ratio * cw;
+                    let wave = (ratio * 5.2 * freq + t * freq + sp * 4.0).sin() * amp
+                        + (ratio * 2.5 - t * 0.7).cos() * (amp * 0.45)
+                        + py_norm * 36.0;
+                    let y = ch * base_y + wave;
+                    if s == 0 {
+                        ctx.move_to(x, y);
+                    } else {
+                        ctx.line_to(x, y);
+                    }
+                }
+                ctx.stroke();
+            }
+
+            // Floating colorful bokeh fireflies
+            for d in dots.iter_mut() {
+                d.ny -= d.speed;
+                if d.ny < -0.05 {
+                    d.ny = 1.05;
+                }
+                let sway = (t * 1.1 + d.phase).sin() * 18.0 + px_norm * 26.0;
+                let x = d.nx * cw + sway;
+                let y = d.ny * ch;
+
+                let fill = match (is_dark, d.hue_idx) {
+                    (true, 0) => "rgba(56, 189, 248, 0.55)",
+                    (true, 1) => "rgba(192, 132, 252, 0.55)",
+                    (true, 2) => "rgba(251, 191, 36, 0.55)",
+                    (true, _) => "rgba(251, 113, 133, 0.52)",
+                    (false, 0) => "rgba(2, 132, 199, 0.36)",
+                    (false, 1) => "rgba(124, 58, 237, 0.34)",
+                    (false, 2) => "rgba(245, 158, 11, 0.40)",
+                    (false, _) => "rgba(236, 72, 153, 0.34)",
+                };
+                ctx.set_fill_style_str(fill);
+                ctx.begin_path();
+                let _ = ctx.arc(x, y, d.radius, 0.0, std::f64::consts::TAU);
+                ctx.fill();
+            }
+
+            if let Some(cb) = raf_clone.borrow().as_ref() {
+                let _ = win_clone.request_animation_frame(cb.as_ref().unchecked_ref());
+            }
+        }));
+
+        if let Some(cb) = raf_cb.borrow().as_ref() {
+            let _ = win.request_animation_frame(cb.as_ref().unchecked_ref());
+        };
+    });
+
+    view! {
+        <Show when=move || !reduced_motion.get()>
+            <canvas node_ref=canvas_ref class="fluid-aurora-canvas" aria-hidden="true"></canvas>
+        </Show>
+    }
+}
+
+/// Reusable Interactive 3D Perspective Tilt + Cursor-Following Prismatic Spotlight Glass Card.
+#[component]
+pub fn SpotlightTiltCard(
+    #[prop(optional)] extra_class: &'static str,
+    #[prop(optional)] stagger_ms: usize,
+    reduced_motion: ReadSignal<bool>,
+    children: Children,
+) -> impl IntoView {
+    let (rx, set_rx) = signal(0.0_f64);
+    let (ry, set_ry) = signal(0.0_f64);
+    let (mx, set_mx) = signal(160.0_f64);
+    let (my, set_my) = signal(120.0_f64);
+    let (hovering, set_hovering) = signal(false);
+
+    let on_move = move |ev: web_sys::MouseEvent| {
+        if reduced_motion.get() {
+            return;
+        }
+        if let Some(target) = ev.current_target() {
+            if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
+                let rect = el.get_bounding_client_rect();
+                if rect.width() > 0.0 && rect.height() > 0.0 {
+                    let lx = ev.client_x() as f64 - rect.left();
+                    let ly = ev.client_y() as f64 - rect.top();
+                    let nx = (lx / rect.width()) * 2.0 - 1.0;
+                    let ny = (ly / rect.height()) * 2.0 - 1.0;
+                    set_mx.set(lx);
+                    set_my.set(ly);
+                    set_ry.set((nx * 6.5).clamp(-6.5, 6.5));
+                    set_rx.set((-ny * 6.5).clamp(-6.5, 6.5));
+                    set_hovering.set(true);
                 }
             }
         }
-        let next = wipes.get() + 1;
-        set_wipes.set(next);
-        if next > 20 {
-            set_done.set(true);
+    };
+
+    let on_leave = move |_| {
+        set_rx.set(0.0);
+        set_ry.set(0.0);
+        set_hovering.set(false);
+    };
+
+    let card_style = move || {
+        if reduced_motion.get() || !hovering.get() {
+            format!("--stagger: {stagger_ms}ms;")
+        } else {
+            format!(
+                "--stagger: {stagger_ms}ms; transform: perspective(950px) rotateX({:.2}deg) rotateY({:.2}deg) translate3d(0, -4px, 0);",
+                rx.get(),
+                ry.get()
+            )
+        }
+    };
+
+    let glow_style = move || {
+        if !hovering.get() || reduced_motion.get() {
+            "opacity: 0;".to_string()
+        } else {
+            format!(
+                "opacity: 1; background: radial-gradient(300px circle at {:.0}px {:.0}px, rgba(139, 92, 246, 0.22), rgba(14, 165, 233, 0.12) 45%, transparent 72%);",
+                mx.get(),
+                my.get()
+            )
         }
     };
 
     view! {
         <div
-            class="frost-preloader"
-            class:is-done=move || done.get()
-            aria-hidden=move || done.get().to_string()
-            on:mousemove=on_wipe
-            on:click=move |_| set_done.set(true)
+            class=format!("glass-card reveal-on-scroll {extra_class}")
+            style=card_style
+            on:mousemove=on_move
+            on:mouseleave=on_leave
         >
-            <canvas node_ref=canvas_ref class="frost-canvas"></canvas>
-            <div class="frost-center-copy">
-                <span class="frost-aksara" aria-hidden="true">"ꤰ · ꤱ · ꤲ"</span>
-                <p class="frost-title">"Waldi Bahy Hanif Ramadhani"</p>
-                <span class="frost-sub">{move || get_copy(lang.get()).preloader_hint}</span>
-            </div>
-            <button
-                type="button"
-                class="frost-skip-btn"
-                on:click=move |ev| {
-                    ev.stop_propagation();
-                    set_done.set(true);
-                }
-            >
-                {move || get_copy(lang.get()).preloader_skip}
-            </button>
-        </div>
-    }
-}
-
-/// Kinetic Section Heading with Scroll-Linked Outlined Watermark + Extending Rule (enjuen x zaki).
-#[component]
-pub fn KineticSectionHeading(
-    watermark: &'static str,
-    accent: &'static str,
-    scroll_progress: ReadSignal<f64>,
-    reduced_motion: ReadSignal<bool>,
-    children: Children,
-) -> impl IntoView {
-    let wm_style = move || {
-        if reduced_motion.get() {
-            "transform: translate3d(0, 0, 0);".to_string()
-        } else {
-            let shift = (scroll_progress.get() - 0.45) * 84.0;
-            format!("transform: translate3d({shift:.1}px, 0, 0);")
-        }
-    };
-
-    view! {
-        <div class="kinetic-heading-wrap reveal-on-scroll">
-            <span class="kinetic-watermark" style=wm_style aria-hidden="true">
-                {watermark}
-            </span>
-            <div class="kinetic-fg-row">
-                <div class="kinetic-title-stack">
-                    <h2>{children()}</h2>
-                    <span class=format!("kinetic-underline accent-{accent}") aria-hidden="true"></span>
-                </div>
-                <div class="kinetic-rule" aria-hidden="true"></div>
+            <div class="card-spotlight-layer" style=glow_style aria-hidden="true"></div>
+            <div class="card-inner-content">
+                {children()}
             </div>
         </div>
     }
 }
 
-/// Character-by-character Typewriter Role Indicator (enjuen hero signature).
+/// Character-by-character Typewriter Role Indicator.
 #[component]
 pub fn LiveTypewriterRole(reduced_motion: ReadSignal<bool>) -> impl IntoView {
     let roles = [
-        "Generative AI Engineer · Asah 2026",
+        "Generative AI Engineer · Asah 2026 (Dicoding × GoTo)",
         "Back-End & REST API Architect",
-        "Python · TensorFlow · Rust WASM",
-        "Informatics Undergraduate · UTY",
+        "Python · TensorFlow · Scikit-learn",
+        "Rust · Leptos · WebAssembly Builder",
     ];
     let (display, set_display) = signal(roles[0].to_string());
 
@@ -187,13 +320,13 @@ pub fn LiveTypewriterRole(reduced_motion: ReadSignal<bool>) -> impl IntoView {
                 for len in 1..=chars.len() {
                     let slice: String = chars[..len].iter().collect();
                     set_display.set(slice);
-                    gloo_timers::future::TimeoutFuture::new(48).await;
+                    gloo_timers::future::TimeoutFuture::new(42).await;
                 }
-                gloo_timers::future::TimeoutFuture::new(1650).await;
+                gloo_timers::future::TimeoutFuture::new(1700).await;
                 for len in (0..chars.len()).rev() {
                     let slice: String = chars[..len].iter().collect();
                     set_display.set(slice);
-                    gloo_timers::future::TimeoutFuture::new(24).await;
+                    gloo_timers::future::TimeoutFuture::new(20).await;
                 }
                 gloo_timers::future::TimeoutFuture::new(220).await;
                 r_idx = (r_idx + 1) % roles.len();
@@ -202,232 +335,96 @@ pub fn LiveTypewriterRole(reduced_motion: ReadSignal<bool>) -> impl IntoView {
     });
 
     view! {
-        <div class="typewriter-line" aria-live="off">
-            <span class="typewriter-text">{move || display.get()}</span>
-            <span class="typewriter-cursor" aria-hidden="true">"|"</span>
+        <div class="fluid-typewriter" aria-live="off">
+            <span class="tw-text">{move || display.get()}</span>
+            <span class="tw-caret" aria-hidden="true">"|"</span>
         </div>
     }
 }
 
-/// Interactive "Shake Me" Tapis Snowglobe / Portal Dome Hero Centerpiece (enjuen hero signature)
-/// with live 60fps swirling golden sparks canvas + 4 orbiting tactile SVG badges!
+/// Fluid Morphing Liquid-Glass Portrait Sculpture with Spinning Iridescent Halo & 3D Floating Glass Chips.
 #[component]
-pub fn HeroTapisSnowglobe(
-    lang: ReadSignal<Lang>,
-    reduced_motion: ReadSignal<bool>,
-) -> impl IntoView {
-    let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
-    let (shaking, set_shaking) = signal(false);
-    let (shake_energy, set_shake_energy) = signal(0.0_f64);
+pub fn LiquidGlassHeroSculpture(reduced_motion: ReadSignal<bool>) -> impl IntoView {
+    let (rx, set_rx) = signal(0.0_f64);
+    let (ry, set_ry) = signal(0.0_f64);
 
-    Effect::new(move |_| {
+    let on_move = move |ev: web_sys::MouseEvent| {
         if reduced_motion.get() {
             return;
         }
-        let Some(canvas) = canvas_ref.get() else {
-            return;
-        };
-        let Some(win) = web_sys::window() else {
-            return;
-        };
-        canvas.set_width(320);
-        canvas.set_height(320);
-
-        let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
-            return;
-        };
-        let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
-            return;
-        };
-
-        #[derive(Clone, Copy)]
-        struct Spark {
-            x: f64,
-            y: f64,
-            vx: f64,
-            vy: f64,
-            r: f64,
-            kind: u8,
-            phase: f64,
+        if let Some(target) = ev.current_target() {
+            if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
+                let rect = el.get_bounding_client_rect();
+                if rect.width() > 0.0 && rect.height() > 0.0 {
+                    let nx = ((ev.client_x() as f64 - rect.left()) / rect.width()) * 2.0 - 1.0;
+                    let ny = ((ev.client_y() as f64 - rect.top()) / rect.height()) * 2.0 - 1.0;
+                    set_ry.set((nx * 9.0).clamp(-9.0, 9.0));
+                    set_rx.set((-ny * 9.0).clamp(-9.0, 9.0));
+                }
+            }
         }
+    };
 
-        let mut sparks: Vec<Spark> = (0..32)
-            .map(|i| {
-                let fi = i as f64;
-                Spark {
-                    x: ((fi * 73.0) % 280.0) + 20.0,
-                    y: ((fi * 47.0) % 280.0) + 20.0,
-                    vx: ((fi % 5.0) - 2.0) * 0.18,
-                    vy: 0.45 + (fi % 4.0) * 0.22,
-                    r: 1.8 + (fi % 3.0) * 1.1,
-                    kind: (i % 3) as u8,
-                    phase: fi * 0.7,
-                }
-            })
-            .collect();
+    let on_leave = move |_| {
+        set_rx.set(0.0);
+        set_ry.set(0.0);
+    };
 
-        let mut tick = 0.0_f64;
-        let raf_cb: std::rc::Rc<std::cell::RefCell<Option<Closure<dyn FnMut()>>>> =
-            std::rc::Rc::new(std::cell::RefCell::new(None));
-        let raf_clone = raf_cb.clone();
-        let win_clone = win.clone();
-
-        *raf_cb.borrow_mut() = Some(Closure::new(move || {
-            if !canvas.is_connected() || reduced_motion.get_untracked() {
-                return;
-            }
-            tick += 0.035;
-            ctx.clear_rect(0.0, 0.0, 320.0, 320.0);
-
-            let boost = shake_energy.get_untracked();
-            if boost > 0.02 {
-                set_shake_energy.set((boost * 0.94).max(0.0));
-            }
-
-            for s in sparks.iter_mut() {
-                let swirl_x = (tick + s.phase).sin() * (0.45 + boost * 3.4);
-                let swirl_y = if boost > 0.2 {
-                    ((tick * 1.7 + s.phase).cos()) * boost * 3.2
-                } else {
-                    s.vy
-                };
-                s.x += s.vx + swirl_x;
-                s.y += swirl_y;
-
-                if s.y > 305.0 {
-                    s.y = 14.0;
-                    s.x = ((s.x + 67.0) % 270.0) + 25.0;
-                }
-                if s.y < 10.0 {
-                    s.y = 295.0;
-                }
-                if s.x > 305.0 {
-                    s.x = 18.0;
-                }
-                if s.x < 15.0 {
-                    s.x = 298.0;
-                }
-
-                let color = match s.kind {
-                    0 => "rgba(245, 183, 49, 0.88)",
-                    1 => "rgba(16, 185, 129, 0.85)",
-                    _ => "rgba(248, 250, 252, 0.8)",
-                };
-                ctx.set_fill_style_str(color);
-                ctx.begin_path();
-                let _ = ctx.arc(s.x, s.y, s.r + boost * 0.9, 0.0, std::f64::consts::TAU);
-                ctx.fill();
-            }
-
-            if let Some(cb) = raf_clone.borrow().as_ref() {
-                let _ = win_clone.request_animation_frame(cb.as_ref().unchecked_ref());
-            }
-        }));
-
-        if let Some(cb) = raf_cb.borrow().as_ref() {
-            let _ = win.request_animation_frame(cb.as_ref().unchecked_ref());
-        };
-    });
-
-    let trigger_shake = move |_| {
-        set_shake_energy.set(1.8);
-        set_shaking.set(true);
-        spawn_local(async move {
-            gloo_timers::future::TimeoutFuture::new(520).await;
-            set_shaking.set(false);
-        });
+    let tilt_style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            format!(
+                "transform: perspective(1100px) rotateX({:.2}deg) rotateY({:.2}deg);",
+                rx.get(),
+                ry.get()
+            )
+        }
     };
 
     view! {
-        <div class="dome-stage">
-            <div class="dome-orbit-ring ring-outer" aria-hidden="true"></div>
-            <div class="dome-orbit-ring ring-inner" aria-hidden="true"></div>
+        <div
+            class="sculpture-stage"
+            on:mousemove=on_move
+            on:mouseleave=on_leave
+        >
+            // Spinning iridescent aurora halo behind portrait
+            <div class="prismatic-aura-halo" aria-hidden="true"></div>
+            <div class="prismatic-orbit-ring" aria-hidden="true"></div>
 
-            <div class="dome-globe-wrap" class:is-shaking=move || shaking.get()>
-                <div class="dome-glass-sphere">
+            <div class="sculpture-3d-body" style=tilt_style>
+                <div class="liquid-portrait-shell">
                     <img
                         src="/images/waldi.jpg"
                         alt="Waldi Bahy Hanif Ramadhani"
-                        class="dome-portrait-img"
+                        class="liquid-portrait-img"
                         decoding="async"
                     />
-                    <div class="dome-moonlit-tint" aria-hidden="true"></div>
-                    <Show when=move || !reduced_motion.get()>
-                        <canvas node_ref=canvas_ref class="dome-sparks-canvas" aria-hidden="true"></canvas>
-                    </Show>
-                    <div class="dome-glass-glare" aria-hidden="true"></div>
+                    <div class="liquid-portrait-sheen" aria-hidden="true"></div>
                 </div>
 
-                <div class="dome-pedestal">
-                    <button
-                        type="button"
-                        class="shake-dome-btn"
-                        on:click=trigger_shake
-                    >
-                        {social_icon("spark")}
-                        <span>{move || get_copy(lang.get()).shake_btn}</span>
-                    </button>
-                </div>
-            </div>
-
-            // 4 Orbiting Neo-Brutalist Square Tech Tiles (enjuen style!)
-            <div class="orbit-tile tile-tr" title="Applied AI & Deep Learning">
-                {social_icon("brain")}
-            </div>
-            <div class="orbit-tile tile-mr" title="Back-End & REST API">
-                {social_icon("server")}
-            </div>
-            <div class="orbit-tile tile-bl" title="Computer Vision & ML">
-                {social_icon("eye")}
-            </div>
-            <div class="orbit-tile tile-tl" title="Rust & WebAssembly">
-                {social_icon("cpu")}
-            </div>
-        </div>
-    }
-}
-
-/// "Pos Tapis" Air-Mail Style Postcard About Section + Live Count-Up Telemetry (enjuen signature).
-#[component]
-pub fn TapisPostcardAbout(lang: ReadSignal<Lang>) -> impl IntoView {
-    view! {
-        <div class="postcard-wrap reveal-on-scroll">
-            <div class="tapis-airmail-stripes" aria-hidden="true"></div>
-            <div class="postcard-body">
-                <div class="postcard-top-row">
+                // Floating Frosted Glass Capsules at different 3D depths
+                <div class="float-glass-chip chip-top-right">
+                    <span class="chip-icon-dot dot-violet">{social_icon("brain")}</span>
                     <div>
-                        <span class="mono-kicker">"WALDI BAHY HANIF RAMADHANI · SLEMAN, DI YOGYAKARTA"</span>
-                        <h3 class="postcard-title">{move || get_copy(lang.get()).postcard_heading}</h3>
-                    </div>
-                    <div class="tapis-stamp" aria-hidden="true">
-                        <span class="stamp-glyph">"ꤰ"</span>
-                        <span class="stamp-label">{move || get_copy(lang.get()).postcard_stamp}</span>
+                        <strong>"Asah 2026 Cohort"</strong>
+                        <span>"Dicoding × GoTo Gen AI"</span>
                     </div>
                 </div>
 
-                <div class="postcard-prose">
-                    <p>{move || get_copy(lang.get()).postcard_p1}</p>
-                    <p>{move || get_copy(lang.get()).postcard_p2}</p>
+                <div class="float-glass-chip chip-bottom-left">
+                    <span class="chip-icon-dot dot-cyan">{social_icon("cpu")}</span>
+                    <div>
+                        <strong>"Rust + WebAssembly"</strong>
+                        <span>"60fps · ~215 KB Gzip"</span>
+                    </div>
                 </div>
 
-                <div class="postcard-pills">
-                    <span class="neo-tag tag-emerald">"S1 Informatika · UTY (2024 – Present)"</span>
-                    <span class="neo-tag tag-gold">"Asah 2026 · Dicoding × GoTo Cohort"</span>
-                    <span class="neo-tag tag-crimson">"Lampung Cultural Roots"</span>
-                </div>
-
-                <div class="telemetry-row">
-                    <div class="telemetry-box">
-                        <strong class="telemetry-num">"3+"</strong>
-                        <span>{move || get_copy(lang.get()).stat_1_label}</span>
-                    </div>
-                    <div class="telemetry-box">
-                        <strong class="telemetry-num">"5"</strong>
-                        <span>{move || get_copy(lang.get()).stat_2_label}</span>
-                    </div>
-                    <div class="telemetry-box">
-                        <strong class="telemetry-num">"15"</strong>
-                        <span>{move || get_copy(lang.get()).stat_3_label}</span>
+                <div class="float-glass-chip chip-bottom-right">
+                    <span class="chip-aksara" aria-hidden="true">"ꤰ"</span>
+                    <div>
+                        <strong>"Sleman ⇄ Lampung"</strong>
+                        <span>"S1 Informatika UTY"</span>
                     </div>
                 </div>
             </div>
@@ -435,12 +432,132 @@ pub fn TapisPostcardAbout(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Interactive Flight / Way Route Map with Animated Moving Vessel & Live KM Counter
-/// PLUS Spacious Vertical Scroll Milestone Cards (enjuen Educational Journey signature!).
+/// Dual-Direction Infinite Kinetic Glass Marquee Ribbons (off-main-thread GPU animation).
 #[component]
-pub fn WayFlightJourney(
+pub fn DualKineticMarquee() -> impl IntoView {
+    let row_one = [
+        ("Python & TensorFlow", "ꤰ", "pill-violet"),
+        ("Generative AI · Asah 2026", "✦", "pill-rose"),
+        ("REST API & Supabase RLS", "ꤱ", "pill-emerald"),
+        ("Rust + Leptos WebAssembly", "✦", "pill-cyan"),
+        ("Deep Learning & Computer Vision", "ꤲ", "pill-amber"),
+        ("Universitas Teknologi Yogyakarta", "✦", "pill-indigo"),
+    ];
+
+    let row_two = [
+        ("Scikit-learn Pipelines", "ꤳ", "pill-cyan"),
+        ("Nemui Nyimah · Sakai Sambayan", "✦", "pill-amber"),
+        ("AWS Cloud & Gen AI", "ꤴ", "pill-sky"),
+        ("Java · PHP · Relational SQL", "✦", "pill-rose"),
+        ("Network Routing & Systems", "ꤵ", "pill-violet"),
+        ("5× Verified Dicoding Credentials", "✦", "pill-emerald"),
+    ];
+
+    view! {
+        <div class="marquee-double-band" aria-hidden="true">
+            <div class="marquee-track-wrap">
+                <div class="marquee-track scroll-left">
+                    {(0..2)
+                        .flat_map(|_| row_one.iter())
+                        .map(|(label, sym, tone)| {
+                            view! {
+                                <span class=format!("marquee-glass-pill {tone}")>
+                                    <em class="m-sym">{*sym}</em>
+                                    <span>{*label}</span>
+                                </span>
+                            }
+                        })
+                        .collect_view()}
+                </div>
+            </div>
+
+            <div class="marquee-track-wrap">
+                <div class="marquee-track scroll-right">
+                    {(0..2)
+                        .flat_map(|_| row_two.iter())
+                        .map(|(label, sym, tone)| {
+                            view! {
+                                <span class=format!("marquee-glass-pill {tone}")>
+                                    <em class="m-sym">{*sym}</em>
+                                    <span>{*label}</span>
+                                </span>
+                            }
+                        })
+                        .collect_view()}
+                </div>
+            </div>
+        </div>
+    }
+}
+
+/// Fluid Section Header with Gradient Eyebrow Pill & Flowing Aurora Accent Line.
+#[component]
+pub fn FluidSectionHeader(
+    eyebrow: &'static str,
+    tone: &'static str,
+    children: Children,
+) -> impl IntoView {
+    view! {
+        <div class="fluid-sec-head reveal-on-scroll">
+            <span class=format!("eyebrow-capsule capsule-{tone}")>{eyebrow}</span>
+            <div class="sec-title-line">
+                <h2>{children()}</h2>
+                <div class="aurora-divider-line" aria-hidden="true"></div>
+            </div>
+        </div>
+    }
+}
+
+/// Glassmorphic About Story + Live Colorful Metric Cards.
+#[component]
+pub fn AuroraAboutSection(
     lang: ReadSignal<Lang>,
     reduced_motion: ReadSignal<bool>,
+) -> impl IntoView {
+    view! {
+        <div class="about-bento-layout">
+            <SpotlightTiltCard extra_class="about-story-glass" stagger_ms=0 reduced_motion=reduced_motion>
+                <span class="story-location">"SLEMAN, DI YOGYAKARTA · AKAR BUDAYA LAMPUNG"</span>
+                <h3 class="story-headline">{move || get_copy(lang.get()).postcard_heading}</h3>
+                <p class="story-para">{move || get_copy(lang.get()).postcard_p1}</p>
+                <p class="story-para">{move || get_copy(lang.get()).postcard_p2}</p>
+
+                <div class="story-badges">
+                    <span class="soft-gradient-pill gp-violet">"S1 Informatika · UTY ('24)"</span>
+                    <span class="soft-gradient-pill gp-rose">"Asah 2026 · Dicoding × GoTo"</span>
+                    <span class="soft-gradient-pill gp-amber">"Lampung Heritage"</span>
+                </div>
+            </SpotlightTiltCard>
+
+            <div class="about-metrics-col">
+                <SpotlightTiltCard extra_class="metric-glass-card m-card-cyan" stagger_ms=60 reduced_motion=reduced_motion>
+                    <span class="metric-gradient-num num-cyan">"3+"</span>
+                    <strong>{move || get_copy(lang.get()).stat_1_label}</strong>
+                    <p>"AI Recommender UMKM, ML Pipelines, & Rust WASM."</p>
+                </SpotlightTiltCard>
+
+                <SpotlightTiltCard extra_class="metric-glass-card m-card-violet" stagger_ms=120 reduced_motion=reduced_motion>
+                    <span class="metric-gradient-num num-violet">"5"</span>
+                    <strong>{move || get_copy(lang.get()).stat_2_label}</strong>
+                    <p>"Python, AI, Machine Learning, Prompt Eng, & AWS Gen AI."</p>
+                </SpotlightTiltCard>
+
+                <SpotlightTiltCard extra_class="metric-glass-card m-card-amber" stagger_ms=180 reduced_motion=reduced_motion>
+                    <span class="metric-gradient-num num-amber">"15"</span>
+                    <strong>{move || get_copy(lang.get()).stat_3_label}</strong>
+                    <p>"Python, TensorFlow, REST API, SQL, Supabase, Rust, WASM."</p>
+                </SpotlightTiltCard>
+            </div>
+        </div>
+    }
+}
+
+/// Interactive Flowing "Way" River Route Map + Scroll-Scrubbed Alternating River Timeline!
+#[component]
+pub fn InteractiveWayRiverJourney(
+    lang: ReadSignal<Lang>,
+    reduced_motion: ReadSignal<bool>,
+    scroll_progress: ReadSignal<f64>,
 ) -> impl IntoView {
     #[derive(Clone, Copy)]
     struct Milestone {
@@ -451,6 +568,7 @@ pub fn WayFlightJourney(
         km: u32,
         x: f64,
         y: f64,
+        tone: &'static str,
         summary: &'static str,
         highlights: [&'static str; 2],
     }
@@ -463,8 +581,9 @@ pub fn WayFlightJourney(
             role: "Lampung Heritage & Early Computing",
             km: 0,
             x: 85.0,
-            y: 132.0,
-            summary: "Tumbuh dengan nilai keterbukaan (Nemui Nyimah) dan kerja bersama (Sakai Sambayan) sambil mulai mengutak-atik jaringan komputer serta logika pemrograman dasar.",
+            y: 128.0,
+            tone: "amber",
+            summary: "Tumbuh dengan nilai keterbukaan (Nemui Nyimah) dan gotong royong (Sakai Sambayan) sambil mulai mendalami jaringan komputer serta dasar pemrograman.",
             highlights: ["Filosofi Piil Pesenggiri", "Dasar Jaringan & Sistem"],
         },
         Milestone {
@@ -474,8 +593,9 @@ pub fn WayFlightJourney(
             role: "Mahasiswa S1 Informatika",
             km: 985,
             x: 310.0,
-            y: 62.0,
-            summary: "Merantau ke Sleman, DI Yogyakarta untuk mendalami rekayasa perangkat lunak, struktur data, perancangan SQL, pemrograman berorientasi objek dengan Java & PHP, serta arsitektur REST API.",
+            y: 58.0,
+            tone: "cyan",
+            summary: "Merantau ke Sleman, DI Yogyakarta untuk menekuni rekayasa perangkat lunak, struktur data, basis data SQL, pemrograman Java & PHP, serta arsitektur REST API.",
             highlights: ["Back-End Java, PHP & SQL", "Routing & Konfigurasi Jaringan"],
         },
         Milestone {
@@ -485,20 +605,22 @@ pub fn WayFlightJourney(
             role: "Generative AI Engineer Cohort",
             km: 1260,
             x: 545.0,
-            y: 118.0,
-            summary: "Terpilih mengikuti kohort intensif industri kolaborasi Dicoding dan GoTo. Merancang sistem rekomendasi menu AI end-to-end, chatbot percakapan UMKM, serta pipeline klasifikasi dan klasterisasi Python/TensorFlow.",
-            highlights: ["AI Menu Recommender UMKM", "TensorFlow & Scikit-learn Pipelines"],
+            y: 120.0,
+            tone: "violet",
+            summary: "Mengikuti kohort industri intensif Dicoding × GoTo: merakit sistem rekomendasi menu AI end-to-end, chatbot percakapan UMKM, dan pipeline klasifikasi/klasterisasi Python & TensorFlow.",
+            highlights: ["AI Menu Recommender UMKM", "TensorFlow & Scikit-learn"],
         },
         Milestone {
             city: "Cloud & WASM",
             period: "2026 – Produksi",
-            org: "Vercel Edge × Supabase RLS",
+            org: "Vercel Serverless × Supabase RLS",
             role: "Full-Stack Applied AI & Rust WASM",
             km: 1420,
             x: 755.0,
-            y: 48.0,
-            summary: "Mengintegrasikan model Gemini serverless yang dilindungi rate-limit berbasis hash IP di Supabase dengan antarmuka Rust/Leptos WebAssembly berukuran 165 KB.",
-            highlights: ["Rust + Leptos CSR (165 KB)", "Supabase Row-Level Security"],
+            y: 50.0,
+            tone: "rose",
+            summary: "Menghubungkan endpoint Gemini serverless berproteksi rate-limit hash IP di Supabase dengan antarmuka Rust/Leptos WebAssembly 60fps.",
+            highlights: ["Rust + Leptos CSR", "Supabase Row-Level Security"],
         },
     ];
 
@@ -514,16 +636,16 @@ pub fn WayFlightJourney(
         }
         let start = anim_t.get();
         spawn_local(async move {
-            for step in 1..=20 {
-                let p = (step as f64) / 20.0;
+            for step in 1..=22 {
+                let p = (step as f64) / 22.0;
                 let eased = 1.0 - (1.0 - p).powi(3);
                 set_anim_t.set(start + (goal - start) * eased);
-                gloo_timers::future::TimeoutFuture::new(22).await;
+                gloo_timers::future::TimeoutFuture::new(20).await;
             }
         });
     };
 
-    let replay_flight = move |_| {
+    let replay_stream = move |_| {
         if reduced_motion.get() {
             set_active.set(3);
             set_anim_t.set(1.0);
@@ -532,8 +654,8 @@ pub fn WayFlightJourney(
         set_anim_t.set(0.0);
         set_active.set(0);
         spawn_local(async move {
-            for step in 1..=48 {
-                let p = (step as f64) / 48.0;
+            for step in 1..=52 {
+                let p = (step as f64) / 52.0;
                 let eased = if p < 0.5 {
                     2.0 * p * p
                 } else {
@@ -542,37 +664,41 @@ pub fn WayFlightJourney(
                 set_anim_t.set(eased);
                 let idx = ((eased * 3.0).round() as usize).min(3);
                 set_active.set(idx);
-                gloo_timers::future::TimeoutFuture::new(28).await;
+                gloo_timers::future::TimeoutFuture::new(26).await;
             }
         });
     };
 
-    // Piecewise interpolation across the 4 stops so the plane smoothly tracks the route
-    let plane_pos = move || {
+    let vessel_pos = move || {
         let t = anim_t.get().clamp(0.0, 1.0) * 3.0;
         let seg = (t.floor() as usize).min(2);
         let lt = t - (seg as f64);
         let a = stops[seg];
         let b = stops[seg + 1];
         let x = a.x + (b.x - a.x) * lt;
-        let arc = -(lt * (1.0 - lt)) * 42.0;
+        let arc = -(lt * (1.0 - lt)) * 40.0;
         let y = a.y + (b.y - a.y) * lt + arc;
         let km = (a.km as f64 + ((b.km - a.km) as f64) * lt).round() as u32;
         (x, y, km)
     };
 
+    let spine_fill_style = move || {
+        let local_fill = ((scroll_progress.get() - 0.12) / 0.32).clamp(0.15, 1.0);
+        format!("transform: scaleY({local_fill:.3});")
+    };
+
     view! {
-        <div class="journey-suite">
-            <div class="flight-board reveal-on-scroll">
-                <div class="flight-board-top">
-                    <div class="city-pills" role="tablist" aria-label="Titik perjalanan">
+        <div class="river-journey-wrap">
+            <div class="glass-card stream-map-card reveal-on-scroll">
+                <div class="stream-map-top">
+                    <div class="stream-tabs" role="tablist">
                         {(0..4)
                             .map(|i| {
                                 let city = stops[i].city;
                                 view! {
                                     <button
                                         type="button"
-                                        class="city-pill"
+                                        class="stream-pill-btn"
                                         class:is-active=move || active.get() == i
                                         on:click=move |_| animate_to_stop(i)
                                     >
@@ -583,31 +709,42 @@ pub fn WayFlightJourney(
                             .collect_view()}
                     </div>
 
-                    <div class="flight-telemetry">
-                        <span class="km-counter">
-                            {move || format!("{} {}", plane_pos().2, get_copy(lang.get()).journey_km_unit)}
+                    <div class="stream-controls">
+                        <span class="km-aurora-badge">
+                            {move || format!("{} {}", vessel_pos().2, get_copy(lang.get()).journey_km_unit)}
                         </span>
-                        <button type="button" class="replay-btn" on:click=replay_flight>
-                            {move || get_copy(lang.get()).journey_replay}
+                        <button type="button" class="soft-action-btn" on:click=replay_stream>
+                            {social_icon("spark")}
+                            <span>{move || get_copy(lang.get()).journey_replay}</span>
                         </button>
                     </div>
                 </div>
 
-                <div class="flight-svg-wrap">
-                    <svg class="flight-svg" viewBox="0 0 840 185" role="img" aria-label="Rute perjalanan Bandar Lampung ke Yogyakarta dan Asah 2026">
+                <div class="stream-svg-box">
+                    <svg class="stream-svg" viewBox="0 0 840 180" role="img" aria-label="Aliran perjalanan Bandar Lampung ke Yogyakarta dan Asah 2026">
+                        <defs>
+                            <linearGradient id="wayRiverGrad" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#F59E0B" />
+                                <stop offset="35%" stop-color="#06B6D4" />
+                                <stop offset="70%" stop-color="#8B5CF6" />
+                                <stop offset="100%" stop-color="#EC4899" />
+                            </linearGradient>
+                        </defs>
+
                         <path
-                            d="M 85 132 Q 198 46 310 62 Q 428 118 545 118 Q 650 52 755 48"
+                            d="M 85 128 Q 198 42 310 58 Q 428 120 545 120 Q 650 52 755 50"
                             fill="none"
-                            stroke="rgba(148, 163, 184, 0.24)"
-                            stroke-width="2.5"
-                            stroke-dasharray="7 7"
+                            stroke="rgba(148, 163, 184, 0.25)"
+                            stroke-width="6"
+                            stroke-linecap="round"
                         />
                         <path
-                            d="M 85 132 Q 198 46 310 62 Q 428 118 545 118 Q 650 52 755 48"
+                            d="M 85 128 Q 198 42 310 58 Q 428 120 545 120 Q 650 52 755 50"
                             fill="none"
-                            stroke="#F5B731"
-                            stroke-width="3"
-                            class="flight-active-curve"
+                            stroke="url(#wayRiverGrad)"
+                            stroke-width="3.5"
+                            stroke-linecap="round"
+                            class="flowing-river-stroke"
                         />
 
                         {(0..4)
@@ -615,30 +752,29 @@ pub fn WayFlightJourney(
                                 let s = stops[i];
                                 view! {
                                     <g
-                                        class="flight-stop-node"
+                                        class="river-node-group"
                                         on:click=move |_| animate_to_stop(i)
                                     >
                                         <circle
                                             cx=s.x
                                             cy=s.y
-                                            r=move || if active.get() == i { "14" } else { "8" }
-                                            fill=move || if active.get() == i { "rgba(16,185,129,0.25)" } else { "rgba(245,183,49,0.16)" }
+                                            r=move || if active.get() == i { "15" } else { "9" }
+                                            fill="url(#wayRiverGrad)"
+                                            opacity=move || if active.get() == i { "0.32" } else { "0.16" }
                                         />
                                         <circle
                                             cx=s.x
                                             cy=s.y
-                                            r="5.5"
-                                            fill=move || if active.get() == i { "#10B981" } else { "#F5B731" }
-                                            stroke="#090D16"
-                                            stroke-width="2"
+                                            r="6"
+                                            fill="#FFFFFF"
+                                            stroke="#8B5CF6"
+                                            stroke-width="2.5"
                                         />
                                         <text
                                             x=s.x
-                                            y=s.y + 28.0
+                                            y=s.y + 27.0
                                             text-anchor="middle"
-                                            fill="#E2E8F0"
-                                            font-size="11.5"
-                                            font-family="JetBrains Mono, monospace"
+                                            class="svg-city-label"
                                         >
                                             {s.city}
                                         </text>
@@ -647,49 +783,54 @@ pub fn WayFlightJourney(
                             })
                             .collect_view()}
 
-                        // Moving flight plane marker
+                        // Smooth glowing traveler orb + paper-plane gliding along the stream
                         <g transform=move || {
-                            let (px, py, _) = plane_pos();
+                            let (px, py, _) = vessel_pos();
                             format!("translate({px:.1}, {py:.1})")
                         }>
-                            <circle cx="0" cy="0" r="13" fill="#10B981" opacity="0.28" />
-                            <polygon points="9,0 -6,-6 -3,0 -6,6" fill="#10B981" stroke="#F8FAFC" stroke-width="1.2" />
+                            <circle cx="0" cy="0" r="16" fill="#8B5CF6" opacity="0.24" />
+                            <circle cx="0" cy="0" r="9" fill="#EC4899" opacity="0.35" />
+                            <polygon points="9,0 -6,-6 -3,0 -6,6" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.4" />
                         </g>
                     </svg>
                 </div>
             </div>
 
-            // Spacious vertical timeline cards so scrolling down feels rich, long, and structured
-            <div class="milestone-timeline">
+            // Alternating Left / Right Scroll-Scrubbed River Spine Timeline
+            <div class="river-spine-timeline">
+                <div class="river-spine-track" aria-hidden="true">
+                    <div class="river-spine-fill" style=spine_fill_style></div>
+                </div>
+
                 {(0..4)
                     .map(|i| {
                         let s = stops[i];
+                        let side_cls = if i % 2 == 0 { "timeline-slot is-left" } else { "timeline-slot is-right" };
                         view! {
-                            <article
-                                class="milestone-card reveal-on-scroll"
-                                class:is-highlighted=move || active.get() == i
-                                style=format!("--stagger: {}ms;", i * 65)
-                                on:click=move |_| animate_to_stop(i)
-                            >
-                                <div class="milestone-rail-dot" aria-hidden="true">
+                            <div class=side_cls on:click=move |_| animate_to_stop(i)>
+                                <div class=format!("spine-gem gem-{}", s.tone) aria-hidden="true">
                                     <span>{format!("{:02}", i + 1)}</span>
                                 </div>
-                                <div class="milestone-content">
-                                    <div class="milestone-meta">
-                                        <span class="period-pill">{s.period}</span>
-                                        <span class="city-tag">{format!("{} · {} km", s.city, s.km)}</span>
+                                <SpotlightTiltCard
+                                    extra_class="timeline-glass-card"
+                                    stagger_ms=i * 70
+                                    reduced_motion=reduced_motion
+                                >
+                                    <div class="tl-meta-row">
+                                        <span class=format!("tone-badge badge-{}", s.tone)>{s.period}</span>
+                                        <span class="tl-km">{format!("{} · {} km", s.city, s.km)}</span>
                                     </div>
                                     <h3>{s.org}</h3>
-                                    <p class="milestone-role">{s.role}</p>
-                                    <p class="milestone-desc">{s.summary}</p>
-                                    <div class="milestone-chips">
+                                    <p class="tl-role">{s.role}</p>
+                                    <p class="tl-summary">{s.summary}</p>
+                                    <div class="tl-highlights">
                                         {s.highlights
                                             .into_iter()
-                                            .map(|h| view! { <span class="mini-chip">{h}</span> })
+                                            .map(|h| view! { <span class="glass-mini-tag">{h}</span> })
                                             .collect_view()}
                                     </div>
-                                </div>
-                            </article>
+                                </SpotlightTiltCard>
+                            </div>
                         }
                     })
                     .collect_view()}
@@ -698,9 +839,12 @@ pub fn WayFlightJourney(
     }
 }
 
-/// Filterable Tech Stack with Neo-Brutalist Count Pills & Crisp SVG Icons (enjuen + zaki fusion).
+/// Colorful Tone-Graded Glass Tech Stack with Smooth Pill Filter & 3D Spotlight Hover.
 #[component]
-pub fn FilterableIconStack(skills: ReadSignal<Vec<Skill>>) -> impl IntoView {
+pub fn PrismaticStackShowcase(
+    skills: ReadSignal<Vec<Skill>>,
+    reduced_motion: ReadSignal<bool>,
+) -> impl IntoView {
     let (filter, set_filter) = signal("All");
 
     let classify = |name: &str| -> (&'static str, &'static str) {
@@ -711,16 +855,16 @@ pub fn FilterableIconStack(skills: ReadSignal<Vec<Skill>>) -> impl IntoView {
             || lower.contains("vision")
             || lower.contains("scikit")
         {
-            ("AI & Data", "2 pipelines · 3 certs")
+            ("AI & Data", "Applied AI · Asah 2026")
         } else if lower.contains("java")
             || lower.contains("php")
             || lower.contains("api")
             || lower.contains("sql")
             || lower.contains("supabase")
         {
-            ("Backend & SQL", "REST & RLS production")
+            ("Backend & SQL", "REST API & RLS DB")
         } else {
-            ("Systems & Cloud", "WASM · AWS · Net")
+            ("Systems & Cloud", "WASM · AWS · Network")
         }
     };
 
@@ -742,47 +886,50 @@ pub fn FilterableIconStack(skills: ReadSignal<Vec<Skill>>) -> impl IntoView {
     };
 
     view! {
-        <div class="stack-block reveal-on-scroll">
-            <div class="neo-filter-bar" role="tablist" aria-label="Filter kategori teknologi">
+        <div class="prismatic-stack-wrap">
+            <div class="glass-filter-bar reveal-on-scroll" role="tablist">
                 {["All", "AI & Data", "Backend & SQL", "Systems & Cloud"]
                     .into_iter()
                     .map(|cat| {
                         view! {
                             <button
                                 type="button"
-                                class="neo-filter-pill"
+                                class="glass-filter-tab"
                                 class:is-active=move || filter.get() == cat
                                 on:click=move |_| set_filter.set(cat)
                             >
                                 <span>{cat}</span>
-                                <span class="pill-count">{move || count_for(cat)}</span>
+                                <span class="tab-badge">{move || count_for(cat)}</span>
                             </button>
                         }
                     })
                     .collect_view()}
             </div>
 
-            <div class="icon-stack-grid">
+            <div class="prismatic-skills-grid">
                 <For
                     each=move || visible_skills().into_iter().enumerate()
                     key=|(_, s)| s.name.clone()
                     children=move |(idx, skill)| {
                         let (cat, proof) = classify(&skill.name);
-                        let icon_view = skill_icon(&skill.name);
+                        let (tone_cls, icon_svg) = skill_icon(&skill.name);
                         view! {
-                            <div
-                                class="icon-skill-card"
-                                style=format!("--stagger: {}ms;", (idx % 10) * 40)
+                            <SpotlightTiltCard
+                                extra_class="prismatic-skill-item"
+                                stagger_ms=(idx % 10) * 35
+                                reduced_motion=reduced_motion
                             >
-                                <div class="skill-icon-box">{icon_view}</div>
-                                <div class="skill-card-copy">
-                                    <div class="skill-title-row">
-                                        <h3>{skill.name}</h3>
-                                        <span class="skill-mini-cat">{cat}</span>
+                                <div class="p-skill-row">
+                                    <div class=format!("p-icon-orb {tone_cls}")>{icon_svg}</div>
+                                    <div class="p-skill-text">
+                                        <div class="p-skill-head">
+                                            <h3>{skill.name}</h3>
+                                            <span class="p-skill-cat">{cat}</span>
+                                        </div>
+                                        <span class="p-skill-proof">{proof}</span>
                                     </div>
-                                    <span class="skill-proof">{proof}</span>
                                 </div>
-                            </div>
+                            </SpotlightTiltCard>
                         }
                     }
                 />
@@ -791,120 +938,94 @@ pub fn FilterableIconStack(skills: ReadSignal<Vec<Skill>>) -> impl IntoView {
     }
 }
 
-/// Exact Zaki-Style Alternating Zig-Zag "How I Work" Cards with Animated 90-Degree Dashed SVG Connectors!
+/// Flowing Multi-Color S-Wave Engineering Workflow (organic & colorful, zero stiff zig-zag boxes).
 #[component]
-pub fn ZigZagHowIWork() -> impl IntoView {
-    struct StepSpec {
-        phase: &'static str,
-        num_title: &'static str,
-        desc: &'static str,
-        icon: &'static str,
-        align_right: bool,
-    }
-
-    let steps = [
-        StepSpec {
-            phase: "Discovery",
-            num_title: "1 - Scope, Contract & RLS Schema",
-            desc: "Menetapkan kontrak JSON request/response, batas karakter, aturan rate-limit per IP hash, dan kebijakan Row-Level Security di PostgreSQL/Supabase sebelum menulis satu baris UI.",
-            icon: "server",
-            align_right: false,
-        },
-        StepSpec {
-            phase: "Modeling",
-            num_title: "2 - Data Cleaning & ML Pipeline",
-            desc: "Membersihkan data mentah, melatih serta menguji metrik model klasifikasi, klasterisasi, atau recommender dengan Python, Scikit-learn, dan TensorFlow agar tidak berhenti di notebook.",
-            icon: "brain",
-            align_right: true,
-        },
-        StepSpec {
-            phase: "Frontend",
-            num_title: "3 - Rust / WebAssembly Interface",
-            desc: "Membangun antarmuka reaktif memakai Leptos CSR dan Trunk yang dikompilasi ke binary WASM ~165 KB dengan animasi GPU transform/opacity 60fps.",
-            icon: "cpu",
-            align_right: false,
-        },
-        StepSpec {
-            phase: "Delivery",
-            num_title: "4 - CI/CD & Rate-Limited Edge",
-            desc: "Otomasi build lewat GitHub Actions ke Vercel Serverless, pengujian endpoint /api/chat serta /api/pantun, dan verifikasi fallback aksesibilitas reduced-motion.",
-            icon: "send",
-            align_right: true,
-        },
+pub fn FluidWaveWorkflow(reduced_motion: ReadSignal<bool>) -> impl IntoView {
+    let stages = [
+        (
+            "01",
+            "Architecture & RLS",
+            "tone-cyan",
+            "server",
+            "Menyusun skema SQL, kebijakan Row-Level Security di Supabase, batas rate-limit per hash IP, dan kontrak JSON API di awal.",
+        ),
+        (
+            "02",
+            "Applied AI Modeling",
+            "tone-violet",
+            "brain",
+            "Membersihkan dataset, melatih model klasifikasi/klasterisasi & recommender memakai Python, Scikit-learn, serta TensorFlow.",
+        ),
+        (
+            "03",
+            "Rust & WASM Motion",
+            "tone-rose",
+            "cpu",
+            "Merakit antarmuka reaktif Leptos CSR berbundel ~215 KB gzip dengan animasi GPU 60fps dan dukungan reduced-motion.",
+        ),
+        (
+            "04",
+            "CI/CD & Edge Ship",
+            "tone-amber",
+            "send",
+            "Otomasi pengujian serta build melalui GitHub Actions langsung ke Vercel Serverless tanpa membocorkan satu pun secret.",
+        ),
     ];
 
     view! {
-        <div class="zigzag-workflow">
-            {steps
-                .into_iter()
-                .enumerate()
-                .map(|(idx, step)| {
-                    let has_next = idx < 3;
-                    let to_right = !step.align_right;
-                    view! {
-                        <div class="wf-stage-block">
-                            <div class=if step.align_right { "wf-row is-right" } else { "wf-row is-left" }>
-                                <article class="wf-card reveal-on-scroll">
-                                    <div class="wf-vertical-badge">
-                                        <span>{step.phase}</span>
-                                    </div>
-                                    <div class="wf-card-main">
-                                        <div class="wf-card-header">
-                                            <span class="wf-icon-circle">{social_icon(step.icon)}</span>
-                                            <h3>{step.num_title}</h3>
-                                        </div>
-                                        <div class="wf-dotted-rule" aria-hidden="true"></div>
-                                        <p>{step.desc}</p>
-                                    </div>
-                                </article>
-                            </div>
+        <div class="wave-workflow-wrap">
+            // Animated flowing multi-color sine wave ribbon connecting the 4 stages
+            <svg class="workflow-wave-svg" viewBox="0 0 1100 110" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="wfRibbonGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#06B6D4" />
+                        <stop offset="35%" stop-color="#8B5CF6" />
+                        <stop offset="68%" stop-color="#EC4899" />
+                        <stop offset="100%" stop-color="#F59E0B" />
+                    </linearGradient>
+                </defs>
+                <path
+                    d="M 40 55 C 220 5, 340 105, 550 55 C 760 5, 880 105, 1060 55"
+                    fill="none"
+                    stroke="url(#wfRibbonGrad)"
+                    stroke-width="3.5"
+                    stroke-dasharray="10 8"
+                    class="flowing-river-stroke"
+                />
+            </svg>
 
-                            {has_next.then(|| {
-                                view! {
-                                    <div class="wf-elbow-wrap" aria-hidden="true">
-                                        {if to_right {
-                                            view! {
-                                                <svg class="wf-elbow-svg" viewBox="0 0 600 92" fill="none">
-                                                    <path
-                                                        d="M 210 8 L 430 8 Q 454 8 454 32 L 454 78"
-                                                        stroke="rgba(245, 183, 49, 0.55)"
-                                                        stroke-width="2"
-                                                        stroke-dasharray="7 7"
-                                                        class="wf-flowing-dash"
-                                                    />
-                                                    <polygon points="454,88 448,76 460,76" fill="#F5B731" />
-                                                </svg>
-                                            }.into_any()
-                                        } else {
-                                            view! {
-                                                <svg class="wf-elbow-svg" viewBox="0 0 600 92" fill="none">
-                                                    <path
-                                                        d="M 390 8 L 170 8 Q 146 8 146 32 L 146 78"
-                                                        stroke="rgba(16, 185, 129, 0.55)"
-                                                        stroke-width="2"
-                                                        stroke-dasharray="7 7"
-                                                        class="wf-flowing-dash"
-                                                    />
-                                                    <polygon points="146,88 140,76 152,76" fill="#10B981" />
-                                                </svg>
-                                            }.into_any()
-                                        }}
-                                    </div>
-                                }
-                            })}
-                        </div>
-                    }
-                })
-                .collect_view()}
+            <div class="wave-stages-grid">
+                {stages
+                    .into_iter()
+                    .enumerate()
+                    .map(|(idx, (num, title, tone, icon, desc))| {
+                        view! {
+                            <SpotlightTiltCard
+                                extra_class="wf-glass-stage"
+                                stagger_ms=idx * 65
+                                reduced_motion=reduced_motion
+                            >
+                                <div class="wf-stage-top">
+                                    <div class=format!("p-icon-orb {tone}")>{social_icon(icon)}</div>
+                                    <span class="wf-big-step">{num}</span>
+                                </div>
+                                <h3>{title}</h3>
+                                <p>{desc}</p>
+                            </SpotlightTiltCard>
+                        }
+                    })
+                    .collect_view()}
+            </div>
         </div>
     }
 }
 
-/// Filterable Featured Projects with Custom Architectural SVG Covers & Neo-Brutalist Cards (enjuen + zaki).
+/// Colorful 3D-Tilting Featured Projects Gallery with Multi-Stop Aurora Cover Artworks.
 #[component]
-pub fn ShowcaseProjectsSection(
+pub fn ColorfulProjectsGallery(
     projects: ReadSignal<Vec<Project>>,
     lang: ReadSignal<Lang>,
+    reduced_motion: ReadSignal<bool>,
 ) -> impl IntoView {
     let (cat_filter, set_cat_filter) = signal("All");
 
@@ -934,32 +1055,39 @@ pub fn ShowcaseProjectsSection(
     };
 
     view! {
-        <div class="projects-suite">
-            <div class="neo-filter-bar reveal-on-scroll" role="tablist">
+        <div>
+            <div class="glass-filter-bar reveal-on-scroll" role="tablist">
                 {["All", "Applied AI", "Rust & WASM"]
                     .into_iter()
                     .map(|c| {
                         view! {
                             <button
                                 type="button"
-                                class="neo-filter-pill"
+                                class="glass-filter-tab"
                                 class:is-active=move || cat_filter.get() == c
                                 on:click=move |_| set_cat_filter.set(c)
                             >
                                 <span>{c}</span>
-                                <span class="pill-count">{move || count_cat(c)}</span>
+                                <span class="tab-badge">{move || count_cat(c)}</span>
                             </button>
                         }
                     })
                     .collect_view()}
             </div>
 
-            <div class="showcase-projects-grid">
+            <div class="aurora-projects-grid">
                 <For
                     each=move || filtered().into_iter().enumerate()
                     key=|(_, p)| p.id.clone()
                     children=move |(idx, project)| {
-                        view! { <ProjectShowcaseCard index=idx project=project lang=lang /> }
+                        view! {
+                            <AuroraProjectCard
+                                index=idx
+                                project=project
+                                lang=lang
+                                reduced_motion=reduced_motion
+                            />
+                        }
                     }
                 />
             </div>
@@ -968,20 +1096,21 @@ pub fn ShowcaseProjectsSection(
 }
 
 #[component]
-fn ProjectShowcaseCard(
+fn AuroraProjectCard(
     index: usize,
     project: Project,
     lang: ReadSignal<Lang>,
+    reduced_motion: ReadSignal<bool>,
 ) -> impl IntoView {
     let (expanded, set_expanded) = signal(true);
     let img_url = project.image_path.as_deref().and_then(public_asset_url);
     let schematic = project_schematic(&project.id);
     let category_badge = if project.id.contains("porto") {
-        "Systems & WASM"
+        ("Systems & WASM", "badge-amber")
     } else if project.id.contains("umkm") {
-        "Generative AI · Asah 2026"
+        ("Gen AI · Asah 2026", "badge-violet")
     } else {
-        "Machine Learning"
+        ("Machine Learning", "badge-cyan")
     };
     let year_str = project
         .year
@@ -990,52 +1119,52 @@ fn ProjectShowcaseCard(
     let alt_text = format!("Ilustrasi proyek {}", project.title);
 
     view! {
-        <article
-            class="showcase-project-card reveal-on-scroll"
-            style=format!("--stagger: {}ms;", index * 70)
+        <SpotlightTiltCard
+            extra_class="aurora-proj-card"
+            stagger_ms=index * 75
+            reduced_motion=reduced_motion
         >
-            <div class="proj-card-banner">
-                <div class="proj-banner-meta">
-                    <span class="proj-cat-chip">{category_badge}</span>
-                    <span class="proj-index-num">{format!("{:02}", index + 1)}</span>
-                </div>
+            <div class="aurora-proj-visual">
                 {match img_url {
                     Some(src) => view! {
-                        <img src=src alt=alt_text class="proj-cover-img" loading="lazy" decoding="async" />
+                        <img src=src alt=alt_text class="proj-art-svg" loading="lazy" decoding="async" />
                     }.into_any(),
                     None => schematic.into_any(),
                 }}
             </div>
 
-            <div class="proj-card-body">
-                <div class="proj-year-row">
-                    <span class="mono-year">{year_str}</span>
-                    {project.needs_review.then(|| {
-                        view! {
-                            <span class="review-pill">
-                                {move || get_copy(lang.get()).project_needs_review}
-                            </span>
-                        }
-                    })}
+            <div class="aurora-proj-content">
+                <div class="proj-meta-bar">
+                    <span class=format!("tone-badge {}", category_badge.1)>{category_badge.0}</span>
+                    <div class="proj-meta-right">
+                        <span class="proj-year">{year_str}</span>
+                        {project.needs_review.then(|| {
+                            view! {
+                                <span class="cultural-tag">
+                                    {move || get_copy(lang.get()).project_needs_review}
+                                </span>
+                            }
+                        })}
+                    </div>
                 </div>
 
                 <h3>{project.title}</h3>
 
                 <Show when=move || expanded.get()>
-                    <p class="proj-summary">{project.summary.clone()}</p>
+                    <p class="proj-desc">{project.summary.clone()}</p>
                 </Show>
 
-                <ul class="proj-tags" aria-label="Teknologi yang digunakan">
+                <ul class="proj-chip-list" aria-label="Teknologi proyek">
                     {project
                         .tags
                         .into_iter()
-                        .map(|t| view! { <li class="proj-tag">{t}</li> })
+                        .map(|t| view! { <li class="glass-mini-tag">{t}</li> })
                         .collect_view()}
                 </ul>
 
                 <button
                     type="button"
-                    class="proj-toggle-btn"
+                    class="soft-action-btn"
                     on:click=move |_| set_expanded.update(|v| *v = !*v)
                 >
                     {move || {
@@ -1047,13 +1176,13 @@ fn ProjectShowcaseCard(
                     }}
                 </button>
             </div>
-        </article>
+        </SpotlightTiltCard>
     }
 }
 
-/// Interactive 3D Polyhedron Lattice (Mode-Switchable + Pointer/Scroll Reactive) + Had Lampung Transcoder.
+/// Full-Color Interactive 3D Prismatic Polyhedron & Flowing 3D Torus Knot Canvas!
 #[component]
-pub fn Interactive3DCrystalCard(
+pub fn Prismatic3DLabCard(
     reduced_motion: ReadSignal<bool>,
     pointer_x: ReadSignal<f64>,
     pointer_y: ReadSignal<f64>,
@@ -1072,8 +1201,8 @@ pub fn Interactive3DCrystalCard(
         let Some(win) = web_sys::window() else {
             return;
         };
-        canvas.set_width(420);
-        canvas.set_height(360);
+        canvas.set_width(440);
+        canvas.set_height(350);
 
         let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
             return;
@@ -1103,27 +1232,25 @@ pub fn Interactive3DCrystalCard(
             (4, 5), (2, 11), (6, 10), (8, 7), (9, 1),
             (5, 9), (11, 4), (10, 2), (7, 6), (1, 8),
         ];
-
-        let diamond_verts: [(f64, f64, f64); 6] = [
-            (0.0, 1.35, 0.0),
-            (0.0, -1.35, 0.0),
-            (1.0, 0.0, 0.0),
-            (-1.0, 0.0, 0.0),
-            (0.0, 0.0, 1.0),
-            (0.0, 0.0, -1.0),
-        ];
-        let diamond_edges: [(usize, usize); 12] = [
-            (0, 2), (0, 3), (0, 4), (0, 5),
-            (1, 2), (1, 3), (1, 4), (1, 5),
-            (2, 4), (4, 3), (3, 5), (5, 2),
+        let ico_faces: [(usize, usize, usize); 8] = [
+            (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10),
+            (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8),
         ];
 
-        let ring_pts: Vec<(f64, f64, f64)> = (0..32)
+        // 3D Trefoil / Torus Knot curve points
+        let knot_pts: Vec<(f64, f64, f64)> = (0..96)
             .map(|i| {
-                let a = (i as f64 / 32.0) * std::f64::consts::TAU;
-                (a.cos() * 1.42, a.sin() * 1.42, 0.0)
+                let u = (i as f64 / 96.0) * std::f64::consts::TAU;
+                let r = 0.72 + 0.32 * (3.0 * u).cos();
+                (
+                    r * (2.0 * u).cos(),
+                    r * (2.0 * u).sin(),
+                    0.38 * (3.0 * u).sin(),
+                )
             })
             .collect();
+
+        let palette = ["#06B6D4", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981"];
 
         let mut angle = 0.0_f64;
         let raf_cb: std::rc::Rc<std::cell::RefCell<Option<Closure<dyn FnMut()>>>> =
@@ -1135,86 +1262,106 @@ pub fn Interactive3DCrystalCard(
             if !canvas.is_connected() || reduced_motion.get_untracked() {
                 return;
             }
-            angle += 0.012;
-            ctx.clear_rect(0.0, 0.0, 420.0, 360.0);
+            angle += 0.015;
+            ctx.clear_rect(0.0, 0.0, 440.0, 350.0);
 
-            let cx = 210.0;
-            let cy = 180.0;
+            let cx = 220.0;
+            let cy = 175.0;
             let sp = scroll_progress.get_untracked();
-            let px = (pointer_x.get_untracked() / 1200.0 - 0.5).clamp(-0.65, 0.65);
-            let py = (pointer_y.get_untracked() / 800.0 - 0.5).clamp(-0.65, 0.65);
+            let px = (pointer_x.get_untracked() / 1200.0 - 0.5).clamp(-0.7, 0.7);
+            let py = (pointer_y.get_untracked() / 800.0 - 0.5).clamp(-0.7, 0.7);
 
-            let ax = angle * 0.72 + py * 1.3 + sp * 3.4;
-            let ay = angle + px * 1.55 + sp * 4.6;
-            let mode = shape_mode.get_untracked();
+            let ax = angle * 0.75 + py * 1.45 + sp * 3.8;
+            let ay = angle + px * 1.7 + sp * 4.8;
 
             let project = |(x, y, z): (f64, f64, f64), rad: f64| -> (f64, f64, f64) {
                 let y1 = y * ax.cos() - z * ax.sin();
                 let z1 = y * ax.sin() + z * ax.cos();
                 let x2 = x * ay.cos() + z1 * ay.sin();
                 let z2 = -x * ay.sin() + z1 * ay.cos();
-                let fov = 3.8;
+                let fov = 3.6;
                 let s = fov / (fov + z2 + 1.8);
                 (cx + x2 * rad * s, cy + y1 * rad * s, z2)
             };
 
-            if mode == 1 {
-                let pts: Vec<(f64, f64, f64)> = diamond_verts
+            if shape_mode.get_untracked() == 1 {
+                // Colorful 3D Torus Knot Ribbon
+                let pts: Vec<(f64, f64, f64)> = knot_pts
                     .iter()
                     .map(|&v| project(v, 132.0))
                     .collect();
-                ctx.set_line_width(2.0);
-                for &(a, b) in diamond_edges.iter() {
-                    ctx.set_stroke_style_str("rgba(245, 183, 49, 0.85)");
+                for i in 0..pts.len() {
+                    let next = (i + 1) % pts.len();
+                    let col = palette[i % palette.len()];
+                    ctx.set_stroke_style_str(col);
+                    ctx.set_line_width(3.4);
                     ctx.begin_path();
-                    ctx.move_to(pts[a].0, pts[a].1);
-                    ctx.line_to(pts[b].0, pts[b].1);
+                    ctx.move_to(pts[i].0, pts[i].1);
+                    ctx.line_to(pts[next].0, pts[next].1);
                     ctx.stroke();
-                }
-                for &(x, y, _) in pts.iter() {
-                    ctx.set_fill_style_str("#F43F5E");
-                    ctx.begin_path();
-                    let _ = ctx.arc(x, y, 4.5, 0.0, std::f64::consts::TAU);
-                    ctx.fill();
+
+                    if i % 8 == 0 {
+                        ctx.set_fill_style_str("#FFFFFF");
+                        ctx.begin_path();
+                        let _ = ctx.arc(pts[i].0, pts[i].1, 3.8, 0.0, std::f64::consts::TAU);
+                        ctx.fill();
+                    }
                 }
             } else {
+                // Prismatic Translucent Icosahedron + Dual Color Rings
                 let pts: Vec<(f64, f64, f64)> = ico_verts
                     .iter()
-                    .map(|&v| project(v, 136.0))
+                    .map(|&v| project(v, 130.0))
                     .collect();
-                ctx.set_line_width(1.4);
-                for &(a, b) in ico_edges.iter() {
-                    let depth = ((pts[a].2 + pts[b].2) * 0.5 + 1.2) / 2.4;
-                    let alpha = (0.2 + (1.0 - depth).clamp(0.0, 1.0) * 0.72).clamp(0.18, 0.9);
-                    ctx.set_stroke_style_str(&format!("rgba(245, 183, 49, {alpha:.2})"));
+
+                for (fi, &(a, b, c)) in ico_faces.iter().enumerate() {
+                    let fill = match fi % 4 {
+                        0 => "rgba(6, 182, 212, 0.12)",
+                        1 => "rgba(139, 92, 246, 0.13)",
+                        2 => "rgba(236, 72, 153, 0.12)",
+                        _ => "rgba(245, 158, 11, 0.12)",
+                    };
+                    ctx.set_fill_style_str(fill);
+                    ctx.begin_path();
+                    ctx.move_to(pts[a].0, pts[a].1);
+                    ctx.line_to(pts[b].0, pts[b].1);
+                    ctx.line_to(pts[c].0, pts[c].1);
+                    ctx.close_path();
+                    ctx.fill();
+                }
+
+                ctx.set_line_width(1.75);
+                for (ei, &(a, b)) in ico_edges.iter().enumerate() {
+                    ctx.set_stroke_style_str(palette[ei % palette.len()]);
                     ctx.begin_path();
                     ctx.move_to(pts[a].0, pts[a].1);
                     ctx.line_to(pts[b].0, pts[b].1);
                     ctx.stroke();
                 }
-                for (i, &(x, y, z)) in pts.iter().enumerate() {
-                    let r = (2.4 + (1.0 - z).max(0.0) * 1.8).clamp(2.0, 4.8);
-                    ctx.set_fill_style_str(if i % 3 == 0 { "#F43F5E" } else { "#10B981" });
+
+                for (vi, &(x, y, z)) in pts.iter().enumerate() {
+                    let r = (2.8 + (1.0 - z).max(0.0) * 2.0).clamp(2.4, 5.4);
+                    ctx.set_fill_style_str(palette[vi % palette.len()]);
                     ctx.begin_path();
                     let _ = ctx.arc(x, y, r, 0.0, std::f64::consts::TAU);
                     ctx.fill();
                 }
-            }
 
-            // Dual orbital rings
-            ctx.set_line_width(1.2);
-            ctx.set_stroke_style_str("rgba(16, 185, 129, 0.55)");
-            ctx.begin_path();
-            for (idx, &p) in ring_pts.iter().enumerate() {
-                let (rx, ry, _) = project((p.0, p.1 * 0.52, p.1 * 0.85), 134.0);
-                if idx == 0 {
-                    ctx.move_to(rx, ry);
-                } else {
-                    ctx.line_to(rx, ry);
+                // Orbiting aurora halo ring
+                ctx.set_stroke_style_str("rgba(139, 92, 246, 0.55)");
+                ctx.set_line_width(1.5);
+                ctx.begin_path();
+                for step in 0..=36 {
+                    let a = (step as f64 / 36.0) * std::f64::consts::TAU;
+                    let (rx, ry, _) = project((a.cos() * 1.45, a.sin() * 0.65, a.sin() * 1.1), 128.0);
+                    if step == 0 {
+                        ctx.move_to(rx, ry);
+                    } else {
+                        ctx.line_to(rx, ry);
+                    }
                 }
+                ctx.stroke();
             }
-            ctx.close_path();
-            ctx.stroke();
 
             if let Some(cb) = raf_clone.borrow().as_ref() {
                 let _ = win_clone.request_animation_frame(cb.as_ref().unchecked_ref());
@@ -1227,53 +1374,53 @@ pub fn Interactive3DCrystalCard(
     });
 
     view! {
-        <div class="neo-panel canvas-panel reveal-on-scroll">
-            <div class="panel-head-row">
+        <div class="glass-card lab-glass-panel reveal-on-scroll">
+            <div class="panel-top-bar">
                 <div>
-                    <span class="mono-kicker">"RUST / WASM · 60FPS 3D PROJECTION"</span>
-                    <h3>"Tapis Crystal 3D Lattice"</h3>
+                    <span class="mini-gradient-kicker">"RUST / WASM · 60FPS PRISMATIC 3D"</span>
+                    <h3>"Interactive 3D Prismatic Sculpture"</h3>
                 </div>
-                <div class="mini-mode-tabs">
+                <div class="soft-pill-switch">
                     <button
                         type="button"
-                        class="mode-chip"
+                        class="switch-opt"
                         class:is-active=move || shape_mode.get() == 0
                         on:click=move |_| set_shape_mode.set(0)
                     >
-                        "Icosahedron"
+                        "Prism Crystal"
                     </button>
                     <button
                         type="button"
-                        class="mode-chip"
+                        class="switch-opt"
                         class:is-active=move || shape_mode.get() == 1
                         on:click=move |_| set_shape_mode.set(1)
                     >
-                        "Tapis Diamond"
+                        "3D Torus Knot"
                     </button>
                 </div>
             </div>
-            <p class="panel-sub">"Gerakkan kursor atau scroll halaman untuk mengubah sudut rotasi 3D secara langsung."</p>
-            <div class="canvas-stage-box">
+            <p class="panel-caption">"Gerakkan kursor atau scroll halaman untuk memutar geometri 3D berwarna secara real-time."</p>
+            <div class="prism-canvas-box">
                 <Show
                     when=move || !reduced_motion.get()
                     fallback=move || view! {
-                        <div class="reduced-3d-fallback">
-                            <span class="fallback-glyph">"ꤰ"</span>
-                            <p>"Mode Gerak Ringan aktif (3D statis)"</p>
+                        <div class="reduced-3d-notice">
+                            <span class="big-aksara">"ꤰ"</span>
+                            <p>"Mode Lite aktif (animasi 3D dihentikan sementara)"</p>
                         </div>
                     }
                 >
-                    <canvas node_ref=canvas_ref class="wasm-3d-canvas" aria-hidden="true"></canvas>
+                    <canvas node_ref=canvas_ref class="prism-canvas" aria-hidden="true"></canvas>
                 </Show>
             </div>
         </div>
     }
 }
 
-/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab with Word Presets.
+/// Interactive Aksara Lampung ↔ UTF-8 Byte Transcoder in Frosted Glass.
 #[component]
 pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
-    let (selected, set_selected) = signal::<Vec<usize>>(vec![6, 4, 0]); // ta-ba-ka
+    let (selected, set_selected) = signal::<Vec<usize>>(vec![6, 4, 0]);
 
     let combined_glyphs = move || {
         selected
@@ -1310,35 +1457,35 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="neo-panel lab-panel reveal-on-scroll">
-            <div class="panel-head-row">
+        <div class="glass-card lab-glass-panel reveal-on-scroll">
+            <div class="panel-top-bar">
                 <div>
-                    <span class="mono-kicker">"UNICODE U+A930..U+A942 · needs_review"</span>
+                    <span class="mini-gradient-kicker">"UNICODE U+A930..U+A942 · needs_review"</span>
                     <h3>{move || get_copy(lang.get()).lab_title}</h3>
                 </div>
                 <button
                     type="button"
-                    class="mode-chip"
+                    class="soft-action-btn"
                     on:click=move |_| set_selected.set(Vec::new())
                 >
                     {move || get_copy(lang.get()).lab_clear}
                 </button>
             </div>
-            <p class="panel-sub">{move || get_copy(lang.get()).lab_desc}</p>
+            <p class="panel-caption">{move || get_copy(lang.get()).lab_desc}</p>
 
-            <div class="preset-row">
-                <button type="button" class="preset-pill" on:click=move |_| set_selected.set(vec![6, 4, 0])>
-                    "Ta-Ba-Ka"
+            <div class="preset-chips-row">
+                <button type="button" class="soft-chip" on:click=move |_| set_selected.set(vec![6, 4, 0])>
+                    "Ta · Ba · Ka"
                 </button>
-                <button type="button" class="preset-pill" on:click=move |_| set_selected.set(vec![14, 5, 3, 2])>
-                    "La-Ma-Pa-Nga"
+                <button type="button" class="soft-chip" on:click=move |_| set_selected.set(vec![14, 5, 3, 2])>
+                    "La · Ma · Pa · Nga"
                 </button>
-                <button type="button" class="preset-pill" on:click=move |_| set_selected.set(vec![16, 0, 12])>
-                    "Sa-Ka-Ya"
+                <button type="button" class="soft-chip" on:click=move |_| set_selected.set(vec![16, 0, 12])>
+                    "Sa · Ka · Ya"
                 </button>
             </div>
 
-            <div class="glyph-pad">
+            <div class="aksara-key-grid">
                 {AKSARA_LAMPUNG
                     .iter()
                     .enumerate()
@@ -1346,7 +1493,7 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
                         view! {
                             <button
                                 type="button"
-                                class="glyph-btn"
+                                class="aksara-glass-key"
                                 on:click=move |_| {
                                     set_selected.update(|list| {
                                         if list.len() >= 9 {
@@ -1356,28 +1503,28 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
                                     });
                                 }
                             >
-                                <span class="g-char">{item.glyph}</span>
-                                <span class="g-lat">{item.latin}</span>
+                                <span class="ak-glyph">{item.glyph}</span>
+                                <span class="ak-latin">{item.latin}</span>
                             </button>
                         }
                     })
                     .collect_view()}
             </div>
 
-            <div class="byte-readout">
-                <div class="readout-glyphs">
+            <div class="utf8-glass-console">
+                <div class="console-aksara">
                     {move || {
                         let s = combined_glyphs();
                         if s.is_empty() { "—".to_string() } else { s }
                     }}
                 </div>
-                <div class="readout-codepoints">
+                <div class="console-codepoints">
                     {move || {
                         let s = combined_latin();
                         if s.is_empty() { "Pilih aksara di atas".to_string() } else { s }
                     }}
                 </div>
-                <code class="readout-hex">
+                <code class="console-hex">
                     {move || {
                         let h = combined_hex();
                         if h.is_empty() { "UTF-8 HEX: --".to_string() } else { format!("UTF-8 HEX: {h}") }
@@ -1388,9 +1535,12 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Verified Dicoding Credentials Grid with Smooth Transition Modal + Escape Key Support.
+/// Verified Dicoding Credentials Grid with Smooth Frosted Glass Modal & Escape Support.
 #[component]
-pub fn CredentialsGridWithModal(lang: ReadSignal<Lang>) -> impl IntoView {
+pub fn CredentialsGridWithModal(
+    lang: ReadSignal<Lang>,
+    reduced_motion: ReadSignal<bool>,
+) -> impl IntoView {
     let (active_cert, set_active_cert) = signal::<Option<&'static CertRecord>>(None);
 
     Effect::new(move |_| {
@@ -1406,42 +1556,46 @@ pub fn CredentialsGridWithModal(lang: ReadSignal<Lang>) -> impl IntoView {
         key_cb.forget();
     });
 
+    let tones = ["badge-amber", "badge-violet", "badge-cyan", "badge-rose", "badge-emerald"];
+
     view! {
         <div>
-            <div class="credentials-grid">
+            <div class="aurora-certs-grid">
                 {CERTIFICATIONS
                     .iter()
                     .enumerate()
                     .map(|(idx, cert)| {
+                        let badge_tone = tones[idx % tones.len()];
                         view! {
-                            <article
-                                class="credential-card reveal-on-scroll"
-                                style=format!("--stagger: {}ms;", idx * 55)
+                            <SpotlightTiltCard
+                                extra_class="aurora-cert-card"
+                                stagger_ms=idx * 55
+                                reduced_motion=reduced_motion
                             >
-                                <div class="cred-top">
-                                    <span class="cred-id">{cert.code}</span>
-                                    <span class="cred-year">{cert.year}</span>
+                                <div class="cert-card-top">
+                                    <span class=format!("tone-badge {badge_tone}")>{cert.code}</span>
+                                    <span class="cert-period">{cert.year}</span>
                                 </div>
                                 <h3>{cert.title}</h3>
-                                <p class="cred-issuer">"Dicoding Indonesia"</p>
-                                <div class="cred-bottom">
-                                    <span class="cred-track">{cert.track}</span>
+                                <p class="cert-org">"Dicoding Indonesia"</p>
+                                <div class="cert-card-foot">
+                                    <span class="cert-track-name">{cert.track}</span>
                                     <button
                                         type="button"
-                                        class="cred-open-btn"
+                                        class="soft-action-btn"
                                         on:click=move |_| set_active_cert.set(Some(cert))
                                     >
                                         {move || get_copy(lang.get()).cert_inspect}
                                     </button>
                                 </div>
-                            </article>
+                            </SpotlightTiltCard>
                         }
                     })
                     .collect_view()}
             </div>
 
             <div
-                class="cert-modal-backdrop"
+                class="glass-modal-backdrop"
                 class:is-open={move || active_cert.get().is_some()}
                 role="dialog"
                 aria-modal="true"
@@ -1449,19 +1603,25 @@ pub fn CredentialsGridWithModal(lang: ReadSignal<Lang>) -> impl IntoView {
                 on:click=move |_| set_active_cert.set(None)
             >
                 <div
-                    class="cert-modal-box"
+                    class="glass-modal-dialog"
                     on:click=move |ev| ev.stop_propagation()
                 >
-                    <div class="cred-top">
-                        <span class="cred-id">{move || active_cert.get().map(|c| c.code).unwrap_or("")}</span>
-                        <span class="cred-year">{move || active_cert.get().map(|c| c.year).unwrap_or("")}</span>
+                    <div class="cert-card-top">
+                        <span class="tone-badge badge-violet">
+                            {move || active_cert.get().map(|c| c.code).unwrap_or("")}
+                        </span>
+                        <span class="cert-period">
+                            {move || active_cert.get().map(|c| c.year).unwrap_or("")}
+                        </span>
                     </div>
                     <h3>{move || active_cert.get().map(|c| c.title).unwrap_or("")}</h3>
-                    <p class="cred-issuer">"Dicoding Indonesia · Verified Curriculum"</p>
-                    <p class="cert-modal-scope">{move || active_cert.get().map(|c| c.scope).unwrap_or("")}</p>
+                    <p class="cert-org">"Dicoding Indonesia · Verified Curriculum"</p>
+                    <p class="modal-scope-body">
+                        {move || active_cert.get().map(|c| c.scope).unwrap_or("")}
+                    </p>
                     <button
                         type="button"
-                        class="neo-cta cta-emerald"
+                        class="aurora-btn btn-primary"
                         on:click=move |_| set_active_cert.set(None)
                     >
                         {move || get_copy(lang.get()).project_hide}
@@ -1489,7 +1649,7 @@ fn map_api_error(err: &ApiError, lang: Lang) -> String {
     c.err_generic.to_string()
 }
 
-/// Serverless AI Assistant (/api/chat) & Lampung Pantun (/api/pantun) with Live Char Counters.
+/// Serverless AI Assistant (/api/chat) & Lampung Pantun (/api/pantun) in Frosted Prismatic Glass.
 #[component]
 pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     let (messages, set_messages) = signal::<Vec<ChatTurn>>(Vec::new());
@@ -1570,25 +1730,25 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="two-col-panels">
-            <div class="neo-panel reveal-on-scroll">
-                <div class="panel-head-row">
+        <div class="dual-glass-grid">
+            <div class="glass-card api-glass-panel reveal-on-scroll">
+                <div class="panel-top-bar">
                     <h3>{move || get_copy(lang.get()).chat_title}</h3>
-                    <span class="period-pill">{move || format!("POST /api/chat · {}", lang.get().label())}</span>
+                    <span class="tone-badge badge-cyan">{move || format!("POST /api/chat · {}", lang.get().label())}</span>
                 </div>
-                <p class="panel-sub">{move || get_copy(lang.get()).chat_notice}</p>
+                <p class="panel-caption">{move || get_copy(lang.get()).chat_notice}</p>
 
-                <div class="chat-window" role="log" aria-live="polite">
+                <div class="glass-chat-log" role="log" aria-live="polite">
                     <Show
                         when=move || !messages.get().is_empty()
                         fallback=move || {
                             view! {
-                                <div class="chat-starter">
+                                <div class="chat-empty-prompt">
                                     <p>{move || get_copy(lang.get()).chat_empty}</p>
-                                    <div class="starter-chips">
+                                    <div class="prompt-suggestions">
                                         <button
                                             type="button"
-                                            class="preset-pill"
+                                            class="soft-chip"
                                             on:click=move |_| {
                                                 send_chat_message(
                                                     get_copy(lang.get()).chat_suggestion_1.to_string(),
@@ -1599,7 +1759,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                                         </button>
                                         <button
                                             type="button"
-                                            class="preset-pill"
+                                            class="soft-chip"
                                             on:click=move |_| {
                                                 send_chat_message(
                                                     get_copy(lang.get()).chat_suggestion_2.to_string(),
@@ -1619,7 +1779,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                             children=move |(_, turn)| {
                                 let is_user = turn.role == "user";
                                 view! {
-                                    <div class=if is_user { "msg-bubble is-user" } else { "msg-bubble is-bot" }>
+                                    <div class=if is_user { "chat-pill-msg msg-user" } else { "chat-pill-msg msg-bot" }>
                                         <p>{turn.content}</p>
                                     </div>
                                 }
@@ -1627,18 +1787,18 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                         />
                     </Show>
                     <Show when=move || chat_loading.get()>
-                        <p class="thinking-line">{move || get_copy(lang.get()).chat_thinking}</p>
+                        <p class="loading-pulse">{move || get_copy(lang.get()).chat_thinking}</p>
                     </Show>
                 </div>
 
                 {move || {
                     chat_error.get().map(|err| {
-                        view! { <p class="alert-error" role="alert">{err}</p> }
+                        view! { <p class="glass-alert is-err" role="alert">{err}</p> }
                     })
                 }}
 
-                <form class="inline-api-form" on:submit=on_chat_submit>
-                    <div class="input-with-count">
+                <form class="glass-inline-form" on:submit=on_chat_submit>
+                    <div class="counted-input-wrap">
                         <label class="sr-only" for="chat-input">
                             {move || get_copy(lang.get()).chat_placeholder}
                         </label>
@@ -1651,11 +1811,11 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                             on:input=move |ev| set_chat_input.set(event_target_value(&ev))
                             disabled=move || chat_loading.get()
                         />
-                        <span class="char-counter">{move || format!("{}/500", chat_input.get().chars().count())}</span>
+                        <span class="live-char-count">{move || format!("{}/500", chat_input.get().chars().count())}</span>
                     </div>
                     <button
                         type="submit"
-                        class="send-emerald-btn"
+                        class="aurora-btn btn-primary"
                         disabled=move || chat_loading.get() || chat_input.get().trim().is_empty()
                     >
                         <span>{move || get_copy(lang.get()).chat_send}</span>
@@ -1664,21 +1824,21 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                 </form>
             </div>
 
-            <div class="neo-panel reveal-on-scroll">
-                <div class="panel-head-row">
+            <div class="glass-card api-glass-panel reveal-on-scroll">
+                <div class="panel-top-bar">
                     <h3>{move || get_copy(lang.get()).pantun_title}</h3>
-                    <span class="review-pill">"needs_review"</span>
+                    <span class="cultural-tag">"needs_review"</span>
                 </div>
-                <p class="panel-sub">{move || get_copy(lang.get()).pantun_subtitle}</p>
+                <p class="panel-caption">{move || get_copy(lang.get()).pantun_subtitle}</p>
 
-                <div class="preset-row">
+                <div class="preset-chips-row">
                     {["Kopi Lampung", "Python AI", "Way Kambas"]
                         .into_iter()
                         .map(|preset| {
                             view! {
                                 <button
                                     type="button"
-                                    class="preset-pill"
+                                    class="soft-chip"
                                     on:click=move |_| {
                                         set_topic.set(preset.to_string());
                                         trigger_pantun(preset.to_string());
@@ -1691,8 +1851,8 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                         .collect_view()}
                 </div>
 
-                <form class="inline-api-form" on:submit=on_pantun_submit>
-                    <div class="input-with-count">
+                <form class="glass-inline-form" on:submit=on_pantun_submit>
+                    <div class="counted-input-wrap">
                         <label class="sr-only" for="pantun-topic">
                             {move || get_copy(lang.get()).pantun_placeholder}
                         </label>
@@ -1705,11 +1865,11 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                             on:input=move |ev| set_topic.set(event_target_value(&ev))
                             disabled=move || pantun_loading.get()
                         />
-                        <span class="char-counter">{move || format!("{}/60", topic.get().chars().count())}</span>
+                        <span class="live-char-count">{move || format!("{}/60", topic.get().chars().count())}</span>
                     </div>
                     <button
                         type="submit"
-                        class="send-gold-btn"
+                        class="aurora-btn btn-warm"
                         disabled=move || pantun_loading.get() || topic.get().trim().is_empty()
                     >
                         {move || {
@@ -1724,22 +1884,22 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
 
                 {move || {
                     pantun_error.get().map(|err| {
-                        view! { <p class="alert-error" role="alert">{err}</p> }
+                        view! { <p class="glass-alert is-err" role="alert">{err}</p> }
                     })
                 }}
 
                 {move || {
                     pantun_result.get().map(|res| {
                         view! {
-                            <blockquote class="pantun-verse-box">
+                            <blockquote class="glass-pantun-card">
                                 {res
                                     .pantun
                                     .into_iter()
-                                    .map(|line| view! { <p class="verse-line">{line}</p> })
+                                    .map(|line| view! { <p class="p-verse-line">{line}</p> })
                                     .collect_view()}
                                 {res.needs_review.then(|| {
                                     view! {
-                                        <footer class="verse-review-foot">
+                                        <footer class="p-verse-note">
                                             {move || get_copy(lang.get()).pantun_review_note}
                                         </footer>
                                     }
@@ -1753,7 +1913,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Zaki-Style Contact Form with Live 0/1000 Counter, Emerald Paper-Plane Button, & Guestbook.
+/// Frosted Glass Contact Form & Public Guestbook.
 #[component]
 pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
     let configured = has_supabase_config();
@@ -1827,48 +1987,48 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
         <div>
             {(!configured).then(|| {
                 view! {
-                    <p class="config-banner">
+                    <p class="glass-alert is-ok">
                         {move || get_copy(lang.get()).supabase_unconfigured}
                     </p>
                 }
             })}
 
-            <div class="two-col-panels">
-                <form class="neo-panel contact-form-card reveal-on-scroll" on:submit=on_contact>
+            <div class="dual-glass-grid">
+                <form class="glass-card glass-form-stack reveal-on-scroll" on:submit=on_contact>
                     <h3>{move || get_copy(lang.get()).contact_title}</h3>
 
-                    <div class="field-group">
-                        <label for="ct-name">{move || get_copy(lang.get()).guestbook_name} <span class="req">"*"</span></label>
+                    <div class="glass-field">
+                        <label for="ct-name">{move || get_copy(lang.get()).guestbook_name}</label>
                         <input
                             id="ct-name"
                             type="text"
                             maxlength="100"
                             required
-                            placeholder="Waldi / Recruiter"
+                            placeholder="Nama lengkap"
                             prop:value=move || ct_name.get()
                             on:input=move |ev| set_ct_name.set(event_target_value(&ev))
                             disabled=!configured
                         />
                     </div>
 
-                    <div class="field-group">
-                        <label for="ct-email">{move || get_copy(lang.get()).contact_email} <span class="req">"*"</span></label>
+                    <div class="glass-field">
+                        <label for="ct-email">{move || get_copy(lang.get()).contact_email}</label>
                         <input
                             id="ct-email"
                             type="email"
                             maxlength="254"
                             required
-                            placeholder="name@company.com"
+                            placeholder="nama@perusahaan.com"
                             prop:value=move || ct_email.get()
                             on:input=move |ev| set_ct_email.set(event_target_value(&ev))
                             disabled=!configured
                         />
                     </div>
 
-                    <div class="field-group">
-                        <div class="label-count-row">
-                            <label for="ct-msg">{move || get_copy(lang.get()).contact_message} <span class="req">"*"</span></label>
-                            <span class="char-counter">{move || format!("{}/1000", ct_msg.get().chars().count())}</span>
+                    <div class="glass-field">
+                        <div class="field-head-row">
+                            <label for="ct-msg">{move || get_copy(lang.get()).contact_message}</label>
+                            <span class="live-char-count">{move || format!("{}/1000", ct_msg.get().chars().count())}</span>
                         </div>
                         <textarea
                             id="ct-msg"
@@ -1882,24 +2042,24 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                         ></textarea>
                     </div>
 
-                    <button type="submit" class="full-emerald-submit" disabled=move || !configured || ct_busy.get()>
+                    <button type="submit" class="aurora-btn btn-primary btn-block" disabled=move || !configured || ct_busy.get()>
                         <span>{move || get_copy(lang.get()).contact_submit}</span>
                         {social_icon("send")}
                     </button>
 
                     {move || match ct_status.get() {
-                        Some(Ok(msg)) => Some(view! { <p class="alert-ok">{msg}</p> }.into_any()),
-                        Some(Err(err)) => Some(view! { <p class="alert-error" role="alert">{err}</p> }.into_any()),
+                        Some(Ok(msg)) => Some(view! { <p class="glass-alert is-ok">{msg}</p> }.into_any()),
+                        Some(Err(err)) => Some(view! { <p class="glass-alert is-err" role="alert">{err}</p> }.into_any()),
                         None => None,
                     }}
                 </form>
 
-                <div class="contact-side-stack">
-                    <form class="neo-panel contact-form-card reveal-on-scroll" on:submit=on_guestbook>
+                <div class="side-glass-col">
+                    <form class="glass-card glass-form-stack reveal-on-scroll" on:submit=on_guestbook>
                         <h3>{move || get_copy(lang.get()).guestbook_title}</h3>
 
-                        <div class="field-group">
-                            <label for="gb-name">{move || get_copy(lang.get()).guestbook_name} <span class="req">"*"</span></label>
+                        <div class="glass-field">
+                            <label for="gb-name">{move || get_copy(lang.get()).guestbook_name}</label>
                             <input
                                 id="gb-name"
                                 type="text"
@@ -1912,10 +2072,10 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                             />
                         </div>
 
-                        <div class="field-group">
-                            <div class="label-count-row">
-                                <label for="gb-msg">{move || get_copy(lang.get()).guestbook_message} <span class="req">"*"</span></label>
-                                <span class="char-counter">{move || format!("{}/500", gb_msg.get().chars().count())}</span>
+                        <div class="glass-field">
+                            <div class="field-head-row">
+                                <label for="gb-msg">{move || get_copy(lang.get()).guestbook_message}</label>
+                                <span class="live-char-count">{move || format!("{}/500", gb_msg.get().chars().count())}</span>
                             </div>
                             <textarea
                                 id="gb-msg"
@@ -1929,35 +2089,34 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                             ></textarea>
                         </div>
 
-                        <button type="submit" class="send-gold-btn full-w" disabled=move || !configured || gb_busy.get()>
+                        <button type="submit" class="aurora-btn btn-warm btn-block" disabled=move || !configured || gb_busy.get()>
                             {move || get_copy(lang.get()).guestbook_submit}
                         </button>
 
                         {move || match gb_status.get() {
-                            Some(Ok(msg)) => Some(view! { <p class="alert-ok">{msg}</p> }.into_any()),
-                            Some(Err(err)) => Some(view! { <p class="alert-error" role="alert">{err}</p> }.into_any()),
+                            Some(Ok(msg)) => Some(view! { <p class="glass-alert is-ok">{msg}</p> }.into_any()),
+                            Some(Err(err)) => Some(view! { <p class="glass-alert is-err" role="alert">{err}</p> }.into_any()),
                             None => None,
                         }}
                     </form>
 
-                    // Zaki-style crisp vertical social directory with rounded-square SVG tiles
-                    <div class="neo-panel social-directory reveal-on-scroll">
-                        <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer" class="social-dir-row">
-                            <span class="social-sq-icon">{social_icon("github")}</span>
+                    <div class="glass-card social-glass-list reveal-on-scroll">
+                        <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer" class="social-glass-item">
+                            <span class="p-icon-orb tone-violet">{social_icon("github")}</span>
                             <div>
-                                <strong>"WaldiBahyHanif"</strong>
-                                <span>"GitHub Repositories"</span>
+                                <strong>"github.com/WaldiBahyHanif"</strong>
+                                <span>"Source Code & Open Projects"</span>
                             </div>
                         </a>
-                        <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer" class="social-dir-row">
-                            <span class="social-sq-icon">{social_icon("linkedin")}</span>
+                        <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer" class="social-glass-item">
+                            <span class="p-icon-orb tone-cyan">{social_icon("linkedin")}</span>
                             <div>
-                                <strong>"Waldi Bahy Hanif Ramadhani"</strong>
-                                <span>"LinkedIn Profile"</span>
+                                <strong>"linkedin.com/in/waldi-bahy"</strong>
+                                <span>"Professional Network"</span>
                             </div>
                         </a>
-                        <a href="mailto:waldibahyhaniframadhani@gmail.com" class="social-dir-row">
-                            <span class="social-sq-icon">{social_icon("mail")}</span>
+                        <a href="mailto:waldibahyhaniframadhani@gmail.com" class="social-glass-item">
+                            <span class="p-icon-orb tone-rose">{social_icon("mail")}</span>
                             <div>
                                 <strong>"waldibahyhaniframadhani@gmail.com"</strong>
                                 <span>"Direct Email"</span>
