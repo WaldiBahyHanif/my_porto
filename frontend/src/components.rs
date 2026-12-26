@@ -55,14 +55,340 @@ pub fn GreetingPreloader(
     }
 }
 
-/// REAL 3D Wireframe Icosahedron + Dual Tilted Orbital Rings rendered in 60fps Rust/WASM!
-/// Unobstructed centerpiece inside the Sticky Scroll-Scrubbed Hero.
+/// Rotating Role Ticker (zaki-ramadhan style).
+#[component]
+pub fn RotatingRoleTicker(reduced_motion: ReadSignal<bool>) -> impl IntoView {
+    let roles = [
+        "Back-End & Applied AI Engineer",
+        "Generative AI Cohort · Asah 2026 (Dicoding × GoTo)",
+        "Informatics Undergraduate · UTY",
+        "Network Systems & Rust/WASM Builder",
+    ];
+    let (idx, set_idx) = signal(0_usize);
+
+    Effect::new(move |_| {
+        if reduced_motion.get() {
+            return;
+        }
+        spawn_local(async move {
+            loop {
+                gloo_timers::future::TimeoutFuture::new(2600).await;
+                set_idx.update(|i| *i = (*i + 1) % roles.len());
+            }
+        });
+    });
+
+    view! {
+        <div class="role-ticker">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="ticker-text">{move || roles[idx.get()]}</span>
+        </div>
+    }
+}
+
+/// Interactive 3D-tilting Studio Portrait Card inside Zaki-style Split Bento Hero.
+#[component]
+pub fn HeroPortraitCard(reduced_motion: ReadSignal<bool>) -> impl IntoView {
+    let (rx, set_rx) = signal(0.0_f64);
+    let (ry, set_ry) = signal(0.0_f64);
+
+    let on_move = move |ev: web_sys::MouseEvent| {
+        if reduced_motion.get() {
+            return;
+        }
+        if let Some(target) = ev.current_target() {
+            if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
+                let rect = el.get_bounding_client_rect();
+                if rect.width() > 0.0 && rect.height() > 0.0 {
+                    let nx = ((ev.client_x() as f64 - rect.left()) / rect.width()) * 2.0 - 1.0;
+                    let ny = ((ev.client_y() as f64 - rect.top()) / rect.height()) * 2.0 - 1.0;
+                    set_ry.set((nx * 8.0).clamp(-8.0, 8.0));
+                    set_rx.set((-ny * 8.0).clamp(-8.0, 8.0));
+                }
+            }
+        }
+    };
+
+    let on_leave = move |_| {
+        set_rx.set(0.0);
+        set_ry.set(0.0);
+    };
+
+    let style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            format!(
+                "transform: perspective(1000px) rotateX({:.2}deg) rotateY({:.2}deg);",
+                rx.get(),
+                ry.get()
+            )
+        }
+    };
+
+    view! {
+        <div
+            class="bento-card portrait-card"
+            style=style
+            on:mousemove=on_move
+            on:mouseleave=on_leave
+        >
+            <div class="portrait-img-wrap">
+                <img
+                    src="/images/waldi.jpg"
+                    alt="Waldi Bahy Hanif Ramadhani"
+                    class="portrait-img"
+                    decoding="async"
+                />
+            </div>
+            <div class="portrait-footer">
+                <div>
+                    <strong>"Waldi Bahy Hanif Ramadhani"</strong>
+                    <span>"Sleman, Yogyakarta · Lampung Heritage"</span>
+                </div>
+                <span class="tapis-mini-bar" aria-hidden="true"></span>
+            </div>
+        </div>
+    }
+}
+
+/// Interactive "Way" Educational & Engineering Journey Tracker (inspired by enjuen's Flight Tracker!).
+#[component]
+pub fn WayJourneyTracker(lang: ReadSignal<Lang>) -> impl IntoView {
+    #[derive(Clone, Copy)]
+    struct Stop {
+        code: &'static str,
+        year: &'static str,
+        title: &'static str,
+        place: &'static str,
+        detail: &'static str,
+        cx: f64,
+        cy: f64,
+    }
+
+    let stops = [
+        Stop {
+            code: "LPG",
+            year: "Origins",
+            title: "Lampung Cultural Roots",
+            place: "Sang Bumi Ruwa Jurai",
+            detail: "Membawa filosofi keterbukaan (Nemui Nyimah) dan gotong royong (Sakai Sambayan) serta ketertarikan pada rekayasa sistem dan teknologi.",
+            cx: 80.0,
+            cy: 120.0,
+        },
+        Stop {
+            code: "UTY",
+            year: "Sep 2024",
+            title: "S1 Informatika — Universitas Teknologi Yogyakarta",
+            place: "Sleman, DI Yogyakarta",
+            detail: "Mendalami arsitektur perangkat lunak, struktur data, basis data relasional (SQL), pemrograman Java & PHP, serta konfigurasi & routing jaringan.",
+            cx: 290.0,
+            cy: 64.0,
+        },
+        Stop {
+            code: "ASAH",
+            year: "Agu 2026",
+            title: "Generative AI Engineer Cohort — Asah 2026 (Dicoding × GoTo)",
+            place: "Intensive Industry Program",
+            detail: "Membangun sistem rekomendasi menu AI end-to-end, chatbot percakapan, arsitektur REST API model-serving UMKM, serta pipeline ML Python, Scikit-learn, dan TensorFlow.",
+            cx: 520.0,
+            cy: 112.0,
+        },
+        Stop {
+            code: "EDGE",
+            year: "2026+",
+            title: "Full-Stack AI & WebAssembly Production",
+            place: "Cloud · Serverless · Open to Collaborate",
+            detail: "Menggabungkan Rust/Leptos WASM, Supabase RLS, AWS Cloud & Gen AI untuk membangun produk web yang cepat, aman, dan berdampak nyata.",
+            cx: 720.0,
+            cy: 56.0,
+        },
+    ];
+
+    let (active, set_active) = signal(2_usize);
+
+    view! {
+        <div class="bento-card journey-card reveal-on-scroll">
+            <div class="journey-head">
+                <div>
+                    <span class="section-eyebrow">"INTERACTIVE ROUTE · WAY JOURNEY"</span>
+                    <h3>{move || get_copy(lang.get()).experience_label}</h3>
+                </div>
+                <div class="journey-nav">
+                    {(0..4)
+                        .map(|i| {
+                            let code = stops[i].code;
+                            view! {
+                                <button
+                                    type="button"
+                                    class="journey-tab"
+                                    class:is-active=move || active.get() == i
+                                    on:click=move |_| set_active.set(i)
+                                >
+                                    {code}
+                                </button>
+                            }
+                        })
+                        .collect_view()}
+                </div>
+            </div>
+
+            <div class="journey-map-wrap">
+                <svg class="journey-svg" viewBox="0 0 800 170" role="img" aria-label="Peta perjalanan pendidikan dan rekayasa Waldi">
+                    <path
+                        d="M80 120 Q185 35 290 64 T520 112 T720 56"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.16)"
+                        stroke-width="2.5"
+                        stroke-dasharray="6 6"
+                    />
+                    <path
+                        d="M80 120 Q185 35 290 64 T520 112 T720 56"
+                        fill="none"
+                        stroke="#F5C451"
+                        stroke-width="2.5"
+                        class="journey-path-active"
+                    />
+                    {(0..4)
+                        .map(|i| {
+                            let s = &stops[i];
+                            let cx = s.cx;
+                            let cy = s.cy;
+                            let code = s.code;
+                            view! {
+                                <g
+                                    class="journey-pin"
+                                    on:click=move |_| set_active.set(i)
+                                >
+                                    <circle
+                                        cx=cx
+                                        cy=cy
+                                        r=move || if active.get() == i { "11" } else { "6" }
+                                        fill=move || if active.get() == i { "#10B981" } else { "#F5C451" }
+                                        opacity=move || if active.get() == i { "0.28" } else { "0.2" }
+                                    />
+                                    <circle
+                                        cx=cx
+                                        cy=cy
+                                        r="5"
+                                        fill=move || if active.get() == i { "#10B981" } else { "#F5C451" }
+                                    />
+                                    <text x=cx y=cy + 24.0 text-anchor="middle" fill="#cbd5e1" font-size="11" font-family="JetBrains Mono, monospace">
+                                        {code}
+                                    </text>
+                                </g>
+                            }
+                        })
+                        .collect_view()}
+                </svg>
+            </div>
+
+            <div class="journey-detail">
+                <div class="journey-meta-row">
+                    <span class="emerald-badge">{move || stops[active.get()].year}</span>
+                    <span class="muted-place">{move || stops[active.get()].place}</span>
+                </div>
+                <h4>{move || stops[active.get()].title}</h4>
+                <p>{move || stops[active.get()].detail}</p>
+            </div>
+        </div>
+    }
+}
+
+/// Filterable Tech Stack Bento with Skill Categories & Counts (zaki-ramadhan signature!).
+#[component]
+pub fn FilterableStackBento(
+    #[allow(unused_variables)] lang: ReadSignal<Lang>,
+    skills: ReadSignal<Vec<Skill>>,
+) -> impl IntoView {
+    let (filter, set_filter) = signal("All");
+
+    let categorize = |name: &str| -> (&'static str, &'static str) {
+        let lower = name.to_lowercase();
+        if lower.contains("python")
+            || lower.contains("tensor")
+            || lower.contains("deep")
+            || lower.contains("vision")
+            || lower.contains("scikit")
+            || lower.contains("ai")
+        {
+            ("AI & ML", "2 Projects")
+        } else if lower.contains("java")
+            || lower.contains("php")
+            || lower.contains("api")
+            || lower.contains("sql")
+            || lower.contains("supabase")
+        {
+            ("Backend & DB", "Core Stack")
+        } else {
+            ("Systems & Cloud", "Production")
+        }
+    };
+
+    let filtered_skills = move || {
+        let f = filter.get();
+        skills
+            .get()
+            .into_iter()
+            .filter(|s| {
+                if f == "All" {
+                    return true;
+                }
+                let (cat, _) = categorize(&s.name);
+                cat == f
+            })
+            .collect::<Vec<_>>()
+    };
+
+    view! {
+        <div class="stack-section-wrap reveal-on-scroll">
+            <div class="filter-tabs" role="tablist">
+                {["All", "AI & ML", "Backend & DB", "Systems & Cloud"]
+                    .into_iter()
+                    .map(|cat| {
+                        view! {
+                            <button
+                                type="button"
+                                class="filter-pill"
+                                class:is-active=move || filter.get() == cat
+                                on:click=move |_| set_filter.set(cat)
+                            >
+                                {cat}
+                            </button>
+                        }
+                    })
+                    .collect_view()}
+            </div>
+
+            <div class="stack-bento-grid">
+                <For
+                    each=filtered_skills
+                    key=|s| s.name.clone()
+                    children=move |skill| {
+                        let (cat, badge) = categorize(&skill.name);
+                        view! {
+                            <div class="skill-bento-item">
+                                <div class="skill-item-top">
+                                    <strong>{skill.name}</strong>
+                                    <span class="skill-cat-tag">{cat}</span>
+                                </div>
+                                <span class="skill-count-sub">{badge}</span>
+                            </div>
+                        }
+                    }
+                />
+            </div>
+        </div>
+    }
+}
+
+/// Real-Time 3D Wireframe Icosahedron & Orbital Rings Canvas (60fps Rust/WASM).
 #[component]
 pub fn Real3DGeometryCanvas(
     reduced_motion: ReadSignal<bool>,
     pointer_x: ReadSignal<f64>,
     pointer_y: ReadSignal<f64>,
-    hero_scroll: ReadSignal<f64>,
+    scroll_progress: ReadSignal<f64>,
 ) -> impl IntoView {
     let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
 
@@ -77,8 +403,8 @@ pub fn Real3DGeometryCanvas(
         let Some(win) = web_sys::window() else {
             return;
         };
-        canvas.set_width(640);
-        canvas.set_height(640);
+        canvas.set_width(420);
+        canvas.set_height(420);
 
         let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
             return;
@@ -110,10 +436,10 @@ pub fn Real3DGeometryCanvas(
             (5, 9), (11, 4), (10, 2), (7, 6), (1, 8),
         ];
 
-        let ring_pts: Vec<(f64, f64, f64)> = (0..32)
+        let ring_pts: Vec<(f64, f64, f64)> = (0..28)
             .map(|i| {
-                let a = (i as f64 / 32.0) * std::f64::consts::TAU;
-                (a.cos() * 1.46, a.sin() * 1.46, 0.0)
+                let a = (i as f64 / 28.0) * std::f64::consts::TAU;
+                (a.cos() * 1.44, a.sin() * 1.44, 0.0)
             })
             .collect();
 
@@ -127,46 +453,42 @@ pub fn Real3DGeometryCanvas(
             if reduced_motion.get_untracked() {
                 return;
             }
-            angle += 0.009;
+            angle += 0.01;
             let cw = canvas.width() as f64;
             let ch = canvas.height() as f64;
             let cx = cw * 0.5;
             let cy = ch * 0.5;
             ctx.clear_rect(0.0, 0.0, cw, ch);
 
-            let hs = hero_scroll.get_untracked();
+            let sp = scroll_progress.get_untracked();
             let px = (pointer_x.get_untracked() / 1200.0 - 0.5).clamp(-0.6, 0.6);
             let py = (pointer_y.get_untracked() / 800.0 - 0.5).clamp(-0.6, 0.6);
 
-            let ax = angle * 0.65 + py * 1.2 + hs * 2.4;
-            let ay = angle + px * 1.5 + hs * 3.4;
-            let az = angle * 0.3;
+            let ax = angle * 0.7 + py * 1.1 + sp * 3.0;
+            let ay = angle + px * 1.4 + sp * 4.2;
 
             let rotate_project = |(x, y, z): (f64, f64, f64), r: f64| -> (f64, f64, f64) {
                 let y1 = y * ax.cos() - z * ax.sin();
                 let z1 = y * ax.sin() + z * ax.cos();
                 let x2 = x * ay.cos() + z1 * ay.sin();
                 let z2 = -x * ay.sin() + z1 * ay.cos();
-                let x3 = x2 * az.cos() - y1 * az.sin();
-                let y3 = x2 * az.sin() + y1 * az.cos();
                 let fov = 3.8;
                 let scale = fov / (fov + z2 + 1.8);
-                (cx + x3 * r * scale, cy + y3 * r * scale, z2)
+                (cx + x2 * r * scale, cy + y1 * r * scale, z2)
             };
 
-            let radius = 195.0 + hs * 65.0;
+            let radius = 148.0;
             let projected: Vec<(f64, f64, f64)> = verts
                 .iter()
                 .map(|&v| rotate_project(v, radius))
                 .collect();
 
-            // Gold icosahedron edges
-            ctx.set_line_width(1.4);
+            ctx.set_line_width(1.3);
             for &(a, b) in edges.iter() {
                 let (x1, y1, z1) = projected[a];
                 let (x2, y2, z2) = projected[b];
                 let depth = ((z1 + z2) * 0.5 + 1.2) / 2.4;
-                let alpha = (0.16 + (1.0 - depth).clamp(0.0, 1.0) * 0.72).clamp(0.14, 0.88);
+                let alpha = (0.16 + (1.0 - depth).clamp(0.0, 1.0) * 0.72).clamp(0.15, 0.88);
                 ctx.set_stroke_style_str(&format!("rgba(245, 196, 81, {alpha:.2})"));
                 ctx.begin_path();
                 ctx.move_to(x1, y1);
@@ -174,35 +496,21 @@ pub fn Real3DGeometryCanvas(
                 ctx.stroke();
             }
 
-            // Glowing cyan & crimson vertices
             for (i, &(x, y, z)) in projected.iter().enumerate() {
-                let r = (2.6 + (1.0 - z).max(0.0) * 2.2).clamp(2.2, 5.8);
-                ctx.set_fill_style_str(if i % 3 == 0 { "#E63946" } else { "#22D3EE" });
+                let r = (2.4 + (1.0 - z).max(0.0) * 1.9).clamp(2.0, 4.8);
+                ctx.set_fill_style_str(if i % 3 == 0 { "#E63946" } else { "#10B981" });
                 ctx.begin_path();
                 let _ = ctx.arc(x, y, r, 0.0, std::f64::consts::TAU);
                 ctx.fill();
             }
 
-            // Orbital ring 1 (Cyan)
-            ctx.set_line_width(1.3);
-            ctx.set_stroke_style_str("rgba(34, 211, 238, 0.52)");
+            ctx.set_line_width(1.1);
+            ctx.set_stroke_style_str("rgba(16, 185, 129, 0.5)");
             ctx.begin_path();
             for (idx, &p) in ring_pts.iter().enumerate() {
                 let ty = p.1 * 0.55 - p.2 * 0.83;
                 let tz = p.1 * 0.83 + p.2 * 0.55;
-                let (rx, ry, _) = rotate_project((p.0, ty, tz), radius * 0.98);
-                if idx == 0 { ctx.move_to(rx, ry); } else { ctx.line_to(rx, ry); }
-            }
-            ctx.close_path();
-            ctx.stroke();
-
-            // Orbital ring 2 (Crimson)
-            ctx.set_stroke_style_str("rgba(230, 57, 70, 0.45)");
-            ctx.begin_path();
-            for (idx, &p) in ring_pts.iter().enumerate() {
-                let tx = p.0 * 0.6 - p.2 * 0.8;
-                let tz = p.0 * 0.8 + p.2 * 0.6;
-                let (rx, ry, _) = rotate_project((tx, p.1, tz), radius * 0.86);
+                let (rx, ry, _) = rotate_project((p.0, ty, tz), radius * 0.96);
                 if idx == 0 { ctx.move_to(rx, ry); } else { ctx.line_to(rx, ry); }
             }
             ctx.close_path();
@@ -220,261 +528,12 @@ pub fn Real3DGeometryCanvas(
 
     view! {
         <Show when=move || !reduced_motion.get()>
-            <canvas node_ref=canvas_ref class="hero-3d-canvas" aria-hidden="true"></canvas>
+            <canvas node_ref=canvas_ref class="wasm-3d-canvas" aria-hidden="true"></canvas>
         </Show>
     }
 }
 
-/// Sticky Scroll-Scrubbed 3D Cinematic Hero (inspired by ekawahyu + styfensagala).
-/// As you scroll through this 165vh stage, the monumental name parts left/right,
-/// the 3D icosahedron spins & zooms, and the Krakatau ridge rises!
-#[component]
-pub fn StickyScrollHero(
-    lang: ReadSignal<Lang>,
-    hero_scroll: ReadSignal<f64>,
-    pointer_x: ReadSignal<f64>,
-    pointer_y: ReadSignal<f64>,
-    reduced_motion: ReadSignal<bool>,
-) -> impl IntoView {
-    let line1_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            let p = hero_scroll.get();
-            format!("transform: translate3d({:.1}px, 0, 0);", -p * 170.0)
-        }
-    };
-
-    let line2_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            let p = hero_scroll.get();
-            format!("transform: translate3d({:.1}px, 0, 0);", p * 170.0)
-        }
-    };
-
-    let ridge_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            let p = hero_scroll.get();
-            format!("transform: translate3d(0, {:.1}px, 0);", (1.0 - p) * 55.0)
-        }
-    };
-
-    let sub_style = move || {
-        if reduced_motion.get() {
-            "opacity: 1;".to_string()
-        } else {
-            let p = hero_scroll.get();
-            let op = (1.0 - p * 1.15).clamp(0.15, 1.0);
-            format!("opacity: {op:.2}; transform: translate3d(0, {:.1}px, 0);", p * -24.0)
-        }
-    };
-
-    view! {
-        <section id="top" class="hero-scroll-stage">
-            <div class="hero-sticky-viewport">
-                <div class="hero-aurora" aria-hidden="true"></div>
-
-                // Unobstructed Real-Time 3D Sculpture right in the center!
-                <Real3DGeometryCanvas
-                    reduced_motion=reduced_motion
-                    pointer_x=pointer_x
-                    pointer_y=pointer_y
-                    hero_scroll=hero_scroll
-                />
-
-                // Layered Krakatau & Way Horizon rising on scroll
-                <svg
-                    class="hero-krakatau"
-                    style=ridge_style
-                    viewBox="0 0 1440 260"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                >
-                    <defs>
-                        <linearGradient id="ridgeFill" x1="0%" y1="0%" x2="0%" y2="100%">
-                            <stop offset="0%" stop-color="#172038" stop-opacity="0.92" />
-                            <stop offset="100%" stop-color="#090C14" stop-opacity="1" />
-                        </linearGradient>
-                        <linearGradient id="wayGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#22D3EE" stop-opacity="0" />
-                            <stop offset="35%" stop-color="#22D3EE" stop-opacity="0.7" />
-                            <stop offset="55%" stop-color="#F5C451" stop-opacity="0.9" />
-                            <stop offset="80%" stop-color="#E63946" stop-opacity="0.65" />
-                            <stop offset="100%" stop-color="#E63946" stop-opacity="0" />
-                        </linearGradient>
-                    </defs>
-                    <path
-                        d="M0 220 L180 155 L340 190 L520 96 L650 158 L780 58 L920 150 L1080 104 L1240 176 L1360 128 L1440 184 L1440 260 L0 260 Z"
-                        fill="url(#ridgeFill)"
-                    />
-                    <path
-                        d="M0 236 Q360 214 720 236 T1440 236"
-                        fill="none"
-                        stroke="url(#wayGlow)"
-                        stroke-width="2"
-                    />
-                </svg>
-
-                <div class="hero-center-content">
-                    <p class="hero-kicker">"BACK-END · GENERATIVE AI · LAMPUNG HERITAGE"</p>
-                    <h1 class="hero-monumental">
-                        <span class="hero-line-1" style=line1_style>"WALDI BAHY"</span>
-                        <span class="hero-line-2" style=line2_style>"HANIF RAMADHANI"</span>
-                    </h1>
-
-                    <div class="hero-sub-wrap" style=sub_style>
-                        <p class="hero-lead">{move || get_copy(lang.get()).hero_subtitle}</p>
-                        <Show when=move || lang.get().needs_cultural_review()>
-                            <p class="review-banner-dark">
-                                {move || get_copy(lang.get()).cultural_review_badge}
-                            </p>
-                        </Show>
-                        <div class="hero-cta-row">
-                            <a href="#projects" class="btn-gold-solid">
-                                {move || get_copy(lang.get()).hero_cta_projects}
-                            </a>
-                            <a href="#assistant" class="btn-outline-light">
-                                {move || get_copy(lang.get()).hero_cta_chat}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="scroll-indicator" aria-hidden="true">
-                    <span>"SCROLL"</span>
-                    <span class="scroll-bar-anim"></span>
-                </div>
-            </div>
-        </section>
-    }
-}
-
-/// Dual Counter-Scrolling Kinetic Motion Graphics Bands (physically driven by scroll!).
-#[component]
-pub fn ScrollDrivenMotionBands(
-    scroll_progress: ReadSignal<f64>,
-    reduced_motion: ReadSignal<bool>,
-) -> impl IntoView {
-    let top_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            format!("transform: translate3d({:.1}px, 0, 0);", scroll_progress.get() * -360.0)
-        }
-    };
-
-    let bot_style = move || {
-        if reduced_motion.get() {
-            "transform: none;".to_string()
-        } else {
-            format!("transform: translate3d({:.1}px, 0, 0);", -320.0 + scroll_progress.get() * 360.0)
-        }
-    };
-
-    view! {
-        <div class="kinetic-bands" aria-hidden="true">
-            <div class="kinetic-row row-obsidian">
-                <div class="kinetic-track" style=top_style>
-                    "BACK-END ARCHITECTURE — GENERATIVE AI — PYTHON & TENSORFLOW — LAMPUNG HERITAGE ꤰꤱꤲ — BACK-END ARCHITECTURE — GENERATIVE AI — PYTHON & TENSORFLOW — "
-                </div>
-            </div>
-            <div class="kinetic-row row-gold">
-                <div class="kinetic-track" style=bot_style>
-                    "RUST & WEBASSEMBLY — NETWORK SYSTEMS — SUPABASE RLS — DICODING ASAH 2026 — RUST & WEBASSEMBLY — NETWORK SYSTEMS — SUPABASE RLS — "
-                </div>
-            </div>
-        </div>
-    }
-}
-
-/// Filterable Tech Stack Card inside the 12-column Bento Grid.
-#[component]
-pub fn FilterableStackBento(
-    lang: ReadSignal<Lang>,
-    skills: ReadSignal<Vec<Skill>>,
-) -> impl IntoView {
-    let (filter, set_filter) = signal("All");
-
-    let filtered_skills = move || {
-        let f = filter.get();
-        skills
-            .get()
-            .into_iter()
-            .filter(|s| {
-                if f == "All" {
-                    return true;
-                }
-                let lower = s.name.to_lowercase();
-                match f {
-                    "AI & ML" => {
-                        lower.contains("ai")
-                            || lower.contains("tensor")
-                            || lower.contains("deep")
-                            || lower.contains("vision")
-                            || lower.contains("scikit")
-                            || lower.contains("python")
-                    }
-                    "Backend" => {
-                        lower.contains("java")
-                            || lower.contains("php")
-                            || lower.contains("sql")
-                            || lower.contains("supabase")
-                            || lower.contains("api")
-                    }
-                    "Systems" => {
-                        lower.contains("rust")
-                            || lower.contains("leptos")
-                            || lower.contains("wasm")
-                            || lower.contains("webassembly")
-                            || lower.contains("network")
-                            || lower.contains("aws")
-                    }
-                    _ => true,
-                }
-            })
-            .collect::<Vec<_>>()
-    };
-
-    view! {
-        <div class="bento-tile span-5 reveal-on-scroll">
-            <h3>{move || get_copy(lang.get()).skills_label}</h3>
-
-            <div class="filter-tabs" role="tablist">
-                {["All", "AI & ML", "Backend", "Systems"]
-                    .into_iter()
-                    .map(|cat| {
-                        view! {
-                            <button
-                                type="button"
-                                class="filter-pill"
-                                class:is-active=move || filter.get() == cat
-                                on:click=move |_| set_filter.set(cat)
-                            >
-                                {cat}
-                            </button>
-                        }
-                    })
-                    .collect_view()}
-            </div>
-
-            <ul class="stack-grid">
-                <For
-                    each=filtered_skills
-                    key=|s| s.name.clone()
-                    children=move |skill| {
-                        view! { <li class="stack-chip">{skill.name}</li> }
-                    }
-                />
-            </ul>
-        </div>
-    }
-}
-
-/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab inside the 12-column Bento Grid.
+/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab.
 #[component]
 pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     let (selected, set_selected) = signal::<Vec<usize>>(vec![0, 1, 2]);
@@ -514,76 +573,75 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="bento-tile span-7 reveal-on-scroll">
+        <div class="bento-card lab-card reveal-on-scroll">
             <div class="card-head">
                 <div>
+                    <span class="section-eyebrow">"LAMPUNG × UTF-8 · needs_review"</span>
                     <h3>{move || get_copy(lang.get()).lab_title}</h3>
                     <p class="card-sub">{move || get_copy(lang.get()).lab_desc}</p>
                 </div>
                 <button
                     type="button"
-                    class="btn-outline-sm"
+                    class="btn-ghost-sm"
                     on:click=move |_| set_selected.set(Vec::new())
                 >
                     {move || get_copy(lang.get()).lab_clear}
                 </button>
             </div>
 
-            <div class="lab-split">
-                <div class="glyph-grid">
-                    {AKSARA_LAMPUNG
-                        .iter()
-                        .enumerate()
-                        .map(|(idx, item)| {
-                            view! {
-                                <button
-                                    type="button"
-                                    class="glyph-key"
-                                    on:click=move |_| {
-                                        set_selected.update(|list| {
-                                            if list.len() >= 10 {
-                                                list.remove(0);
-                                            }
-                                            list.push(idx);
-                                        });
-                                    }
-                                >
-                                    <span class="gk-char">{item.glyph}</span>
-                                    <span class="gk-latin">{item.latin}</span>
-                                </button>
-                            }
-                        })
-                        .collect_view()}
-                </div>
+            <div class="glyph-grid">
+                {AKSARA_LAMPUNG
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, item)| {
+                        view! {
+                            <button
+                                type="button"
+                                class="glyph-key"
+                                on:click=move |_| {
+                                    set_selected.update(|list| {
+                                        if list.len() >= 10 {
+                                            list.remove(0);
+                                        }
+                                        list.push(idx);
+                                    });
+                                }
+                            >
+                                <span class="gk-char">{item.glyph}</span>
+                                <span class="gk-latin">{item.latin}</span>
+                            </button>
+                        }
+                    })
+                    .collect_view()}
+            </div>
 
-                <div class="lab-screen">
-                    <div class="screen-aksara">
-                        {move || {
-                            let s = combined_glyphs();
-                            if s.is_empty() { "—".to_string() } else { s }
-                        }}
-                    </div>
-                    <div class="screen-latin">
-                        {move || {
-                            let s = combined_latin();
-                            if s.is_empty() { "Klik aksara".to_string() } else { s }
-                        }}
-                    </div>
-                    <code class="screen-hex">
-                        {move || {
-                            let h = combined_hex();
-                            if h.is_empty() { "UTF-8: 00 00 00".to_string() } else { format!("UTF-8: {h}") }
-                        }}
-                    </code>
+            <div class="lab-screen">
+                <div class="screen-aksara">
+                    {move || {
+                        let s = combined_glyphs();
+                        if s.is_empty() { "—".to_string() } else { s }
+                    }}
                 </div>
+                <div class="screen-latin">
+                    {move || {
+                        let s = combined_latin();
+                        if s.is_empty() { "Klik aksara di atas".to_string() } else { s }
+                    }}
+                </div>
+                <code class="screen-hex">
+                    {move || {
+                        let h = combined_hex();
+                        if h.is_empty() { "UTF-8: 00 00 00".to_string() } else { format!("UTF-8: {h}") }
+                    }}
+                </code>
             </div>
         </div>
     }
 }
 
-/// Structured Editorial Case-Study Project Row (alternating scroll reveal).
+/// Matte Bento Project Card (zaki-ramadhan style).
 #[component]
-pub fn ProjectShowcaseRow(
+pub fn ProjectBentoCard(
     index: usize,
     project: Project,
     lang: ReadSignal<Lang>,
@@ -595,66 +653,59 @@ pub fn ProjectShowcaseRow(
         .year
         .map(|y| y.to_string())
         .unwrap_or_else(|| "2026".to_string());
-    let num = format!("{:02}", index + 1);
-    let reveal_cls = if index % 2 == 0 {
-        "project-row reveal-on-scroll from-left"
-    } else {
-        "project-row reveal-on-scroll from-right"
-    };
 
     view! {
-        <article class=reveal_cls>
-            <div class="project-row-left">
-                <span class="project-index">{num}</span>
-                <span class="project-year">{year_label}</span>
-                {project.needs_review.then(|| {
-                    view! {
-                        <span class="review-pill">
-                            {move || get_copy(lang.get()).project_needs_review}
-                        </span>
-                    }
-                })}
-            </div>
-
-            <div class="project-row-right">
-                <div class="project-row-head">
-                    <h3>{project.title}</h3>
-                    <button
-                        type="button"
-                        class="folder-toggle"
-                        on:click=move |_| set_opened.update(|v| *v = !*v)
-                    >
-                        {move || {
-                            if opened.get() {
-                                get_copy(lang.get()).folder_close_hint
-                            } else {
-                                get_copy(lang.get()).folder_tap_hint
-                            }
-                        }}
-                    </button>
+        <article class="bento-card project-card reveal-on-scroll">
+            <div class="project-top-meta">
+                <span class="project-num">{format!("{:02}", index + 1)}</span>
+                <div class="project-right-meta">
+                    <span class="year-pill">{year_label}</span>
+                    {project.needs_review.then(|| {
+                        view! {
+                            <span class="review-pill">
+                                {move || get_copy(lang.get()).project_needs_review}
+                            </span>
+                        }
+                    })}
                 </div>
-
-                <Show when=move || opened.get()>
-                    <div class="project-row-body">
-                        {img_url.clone().map(|src| {
-                            view! {
-                                <div class="project-media">
-                                    <img src=src alt=title_alt.clone() loading="lazy" decoding="async" />
-                                </div>
-                            }
-                        })}
-                        <p class="folder-summary">{project.summary.clone()}</p>
-                        <ul class="tag-list" aria-label="Teknologi proyek">
-                            {project
-                                .tags
-                                .clone()
-                                .into_iter()
-                                .map(|tag| view! { <li class="tag-chip">{tag}</li> })
-                                .collect_view()}
-                        </ul>
-                    </div>
-                </Show>
             </div>
+
+            <h3 class="project-title">{project.title}</h3>
+
+            <Show when=move || opened.get()>
+                <div>
+                    {img_url.clone().map(|src| {
+                        view! {
+                            <div class="project-media">
+                                <img src=src alt=title_alt.clone() loading="lazy" decoding="async" />
+                            </div>
+                        }
+                    })}
+                    <p class="project-summary">{project.summary.clone()}</p>
+                    <ul class="tag-list" aria-label="Teknologi proyek">
+                        {project
+                            .tags
+                            .clone()
+                            .into_iter()
+                            .map(|tag| view! { <li class="tag-chip">{tag}</li> })
+                            .collect_view()}
+                    </ul>
+                </div>
+            </Show>
+
+            <button
+                type="button"
+                class="btn-ghost-sm mt-toggle"
+                on:click=move |_| set_opened.update(|v| *v = !*v)
+            >
+                {move || {
+                    if opened.get() {
+                        get_copy(lang.get()).folder_close_hint
+                    } else {
+                        get_copy(lang.get()).folder_tap_hint
+                    }
+                }}
+            </button>
         </article>
     }
 }
@@ -676,7 +727,7 @@ fn map_api_error(err: &ApiError, lang: Lang) -> String {
     c.err_generic.to_string()
 }
 
-/// AI Assistant & Pantun Cards inside Dark Band.
+/// AI Assistant & Pantun Cards inside Matte Bento.
 #[component]
 pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     let (messages, set_messages) = signal::<Vec<ChatTurn>>(Vec::new());
@@ -757,12 +808,13 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="ai-grid">
-            <div class="dark-card reveal-on-scroll">
+        <div class="two-col-grid">
+            <div class="bento-card reveal-on-scroll">
                 <div class="card-head">
                     <h3>{move || get_copy(lang.get()).chat_title}</h3>
+                    <span class="emerald-badge">{move || lang.get().code().to_uppercase()}</span>
                 </div>
-                <p class="card-sub-dark">{move || get_copy(lang.get()).chat_notice}</p>
+                <p class="card-sub">{move || get_copy(lang.get()).chat_notice}</p>
 
                 <div class="chat-log" role="log" aria-live="polite">
                     <Show
@@ -838,7 +890,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                     />
                     <button
                         type="submit"
-                        class="btn-gold-solid"
+                        class="btn-emerald"
                         disabled=move || chat_loading.get() || chat_input.get().trim().is_empty()
                     >
                         {move || get_copy(lang.get()).chat_send}
@@ -846,12 +898,12 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                 </form>
             </div>
 
-            <div class="dark-card reveal-on-scroll">
+            <div class="bento-card reveal-on-scroll">
                 <div class="card-head">
                     <h3>{move || get_copy(lang.get()).pantun_title}</h3>
                     <span class="review-pill">"needs_review"</span>
                 </div>
-                <p class="card-sub-dark">{move || get_copy(lang.get()).pantun_subtitle}</p>
+                <p class="card-sub">{move || get_copy(lang.get()).pantun_subtitle}</p>
 
                 <div class="chip-row">
                     {["Kopi Lampung", "Python AI", "Krakatau"]
@@ -860,7 +912,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                             view! {
                                 <button
                                     type="button"
-                                    class="suggestion-chip"
+                                    class="suggestion-chip chip-gold"
                                     on:click=move |_| {
                                         set_topic.set(preset.to_string());
                                         trigger_pantun(preset.to_string());
@@ -888,7 +940,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                     />
                     <button
                         type="submit"
-                        class="btn-gold-solid"
+                        class="btn-gold"
                         disabled=move || pantun_loading.get() || topic.get().trim().is_empty()
                     >
                         {move || {
@@ -932,7 +984,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Guestbook & Direct Contact inside Warm Ivory Band.
+/// Guestbook & Direct Contact inside Matte Bento.
 #[component]
 pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
     let configured = has_supabase_config();
@@ -1011,8 +1063,8 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                     </p>
                 }
             })}
-            <div class="contact-grid">
-                <form class="bento-tile form-stack reveal-on-scroll" on:submit=on_guestbook>
+            <div class="two-col-grid">
+                <form class="bento-card form-stack reveal-on-scroll" on:submit=on_guestbook>
                     <h3>{move || get_copy(lang.get()).guestbook_title}</h3>
                     <label for="gb-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
@@ -1034,7 +1086,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                         on:input=move |ev| set_gb_msg.set(event_target_value(&ev))
                         disabled=!configured
                     ></textarea>
-                    <button type="submit" class="btn-ink-solid" disabled=move || !configured || gb_busy.get()>
+                    <button type="submit" class="btn-gold" disabled=move || !configured || gb_busy.get()>
                         {move || get_copy(lang.get()).guestbook_submit}
                     </button>
                     {move || match gb_status.get() {
@@ -1044,7 +1096,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                     }}
                 </form>
 
-                <form class="bento-tile form-stack reveal-on-scroll" on:submit=on_contact>
+                <form class="bento-card form-stack reveal-on-scroll" on:submit=on_contact>
                     <h3>{move || get_copy(lang.get()).contact_title}</h3>
                     <label for="ct-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
@@ -1076,7 +1128,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                         on:input=move |ev| set_ct_msg.set(event_target_value(&ev))
                         disabled=!configured
                     ></textarea>
-                    <button type="submit" class="btn-ink-solid" disabled=move || !configured || ct_busy.get()>
+                    <button type="submit" class="btn-emerald" disabled=move || !configured || ct_busy.get()>
                         {move || get_copy(lang.get()).contact_submit}
                     </button>
                     {move || match ct_status.get() {
