@@ -11,8 +11,7 @@ use wasm_bindgen_futures::spawn_local;
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
     AiPavilion, AksaraByteLab, ContactShore, FilterableStackBento, GreetingPreloader,
-    ProjectFolderCard, Real3DGeometryCanvas, ScrollDrivenMotionBands, TypingRoleTicker,
-    WaldiPortraitStage,
+    ProjectShowcaseRow, ScrollDrivenMotionBands, StickyScrollHero,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
 use crate::i18n::{get_copy, Lang, CERTIFICATIONS};
@@ -41,6 +40,7 @@ fn App() -> impl IntoView {
     let (lang, set_lang) = signal(Lang::Id);
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
     let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
+    let (hero_scroll, set_hero_scroll) = signal(0.0_f64);
     let (preloader_done, set_preloader_done) = signal(detect_reduced_motion());
     let (pointer_x, set_pointer_x) = signal(600.0_f64);
     let (pointer_y, set_pointer_y) = signal(400.0_f64);
@@ -87,9 +87,12 @@ fn App() -> impl IntoView {
                 .inner_height()
                 .ok()
                 .and_then(|v| v.as_f64())
-                .unwrap_or(1.0);
+                .unwrap_or(800.0);
             let max_scroll = (doc_h - win_h).max(1.0);
             set_scroll_progress.set((scroll_y / max_scroll).clamp(0.0, 1.0));
+            // Hero sticky stage is 165vh -> 65vh of active scrub travel
+            let hero_travel = (win_h * 0.65).max(1.0);
+            set_hero_scroll.set((scroll_y / hero_travel).clamp(0.0, 1.0));
         });
         let _ = window.add_event_listener_with_callback("scroll", cb.as_ref().unchecked_ref());
         cb.forget();
@@ -199,136 +202,128 @@ fn App() -> impl IntoView {
                 </div>
             </header>
 
-            // ===== ACT 1 (LIGHT): WALDI REAL PORTRAIT + REAL 3D WIREFRAME SCULPTURE =====
-            <section id="top" class="band-light hero-band">
-                <div class="container hero-grid">
-                    <div class="hero-copy">
-                        <TypingRoleTicker reduced_motion=reduced_motion />
+            // ===== ACT 1 (DARK CINEMATIC): STICKY SCROLL-SCRUBBED 3D HERO =====
+            <StickyScrollHero
+                lang=lang
+                hero_scroll=hero_scroll
+                pointer_x=pointer_x
+                pointer_y=pointer_y
+                reduced_motion=reduced_motion
+            />
 
-                        <h1 class="hero-title">
-                            "Waldi Bahy"
-                            <span class="hero-accent">"Hanif Ramadhani."</span>
-                        </h1>
-
-                        <p class="hero-subtitle">{move || get_copy(lang.get()).hero_subtitle}</p>
-
-                        <Show when=move || lang.get().needs_cultural_review()>
-                            <p class="review-banner">
-                                {move || get_copy(lang.get()).cultural_review_badge}
-                            </p>
-                        </Show>
-
-                        <div class="hero-actions">
-                            <a href="#projects" class="btn-ink-solid">
-                                {move || get_copy(lang.get()).hero_cta_projects}
-                            </a>
-                            <a href="#assistant" class="btn-outline">
-                                {move || get_copy(lang.get()).hero_cta_chat}
-                            </a>
-                            <a
-                                href="https://github.com/WaldiBahyHanif"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="btn-link"
-                            >
-                                "GitHub ↗"
-                            </a>
-                            <a
-                                href="https://www.linkedin.com/in/waldi-bahy"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="btn-link"
-                            >
-                                "LinkedIn ↗"
-                            </a>
-                        </div>
-                    </div>
-
-                    <WaldiPortraitStage
-                        reduced_motion=reduced_motion
-                        pointer_x=pointer_x
-                        pointer_y=pointer_y
-                        scroll_progress=scroll_progress
-                    />
-                </div>
-            </section>
-
-            // SCROLL-DRIVEN COUNTER-MOVING KINETIC MOTION GRAPHICS BANDS
+            // COUNTER-SCROLLING KINETIC MOTION GRAPHICS BANDS
             <ScrollDrivenMotionBands
                 scroll_progress=scroll_progress
                 reduced_motion=reduced_motion
             />
 
-            // ===== ACT 2 (LIGHT): PROFILE, EXPERIENCE, CERTIFICATIONS, STACK & AKSARA LAB =====
+            // ===== ACT 2 (LIGHT STRUCTURED 12-COL BENTO): PORTRAIT, STATS, TIMELINE, CERTS, STACK & LAB =====
             <section id="about" class="band-light section-padded">
                 <div class="container">
                     <div class="section-head reveal-on-scroll">
                         <h2 class="title-light">{move || get_copy(lang.get()).section_about_title}</h2>
                     </div>
 
-                    <div class="bento-top-grid">
-                        <div class="editorial-card reveal-on-scroll">
-                            <div class="cv-block">
-                                <h3 class="block-heading">{move || get_copy(lang.get()).experience_label}</h3>
-                                <ul class="plain-list">
-                                    {experience
-                                        .into_iter()
-                                        .map(|item| view! { <li>{item}</li> })
-                                        .collect_view()}
-                                </ul>
-                            </div>
-
-                            <div class="cv-block">
-                                <h3 class="block-heading">{move || get_copy(lang.get()).education_label}</h3>
-                                <ul class="plain-list">
-                                    {education
-                                        .into_iter()
-                                        .map(|item| view! { <li>{item}</li> })
-                                        .collect_view()}
-                                </ul>
-                            </div>
-
-                            <div class="cv-block">
-                                <h3 class="block-heading">{move || get_copy(lang.get()).certs_label}</h3>
-                                <ul class="cert-list">
-                                    {CERTIFICATIONS
-                                        .iter()
-                                        .map(|c| view! { <li class="cert-item">{*c}</li> })
-                                        .collect_view()}
-                                </ul>
+                    <div class="bento-12">
+                        // Tile A: Waldi Portrait (4 cols)
+                        <div class="bento-tile span-4 portrait-tile reveal-on-scroll">
+                            <img
+                                src="/images/waldi.jpg"
+                                alt="Foto studio Waldi Bahy Hanif Ramadhani"
+                                class="bento-portrait"
+                                decoding="async"
+                            />
+                            <div class="portrait-meta">
+                                <strong>"Waldi Bahy Hanif Ramadhani"</strong>
+                                <span>"Yogyakarta · Lampung"</span>
                             </div>
                         </div>
 
-                        <FilterableStackBento lang=lang skills=skills />
-                    </div>
+                        // Tile B: Bio + 4 Structured Metric Blocks (8 cols)
+                        <div class="bento-tile span-8 reveal-on-scroll">
+                            <p class="bento-bio-lead">{move || get_copy(lang.get()).hero_subtitle}</p>
+                            <div class="stats-row">
+                                <div class="stat-box">
+                                    <strong>"UTY '24"</strong>
+                                    <span>"S1 Informatika"</span>
+                                </div>
+                                <div class="stat-box">
+                                    <strong>"Asah 2026"</strong>
+                                    <span>"Dicoding × GoTo"</span>
+                                </div>
+                                <div class="stat-box">
+                                    <strong>"5+"</strong>
+                                    <span>"Sertifikasi"</span>
+                                </div>
+                                <div class="stat-box">
+                                    <strong>"15+"</strong>
+                                    <span>"Tech Stack"</span>
+                                </div>
+                            </div>
+                            <div class="social-row">
+                                <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer" class="btn-ink-solid">"GitHub ↗"</a>
+                                <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer" class="btn-outline">"LinkedIn ↗"</a>
+                                <a href="mailto:waldibahyhaniframadhani@gmail.com" class="btn-outline">"Email ↗"</a>
+                            </div>
+                        </div>
 
-                    <AksaraByteLab lang=lang />
+                        // Tile C: Experience & Education Timeline (7 cols)
+                        <div class="bento-tile span-7 reveal-on-scroll">
+                            <h3>{move || get_copy(lang.get()).experience_label}</h3>
+                            <ul class="timeline-list">
+                                {experience
+                                    .into_iter()
+                                    .map(|item| view! { <li>{item}</li> })
+                                    .collect_view()}
+                            </ul>
+                            <h3 class="mt-gap">{move || get_copy(lang.get()).education_label}</h3>
+                            <ul class="timeline-list">
+                                {education
+                                    .into_iter()
+                                    .map(|item| view! { <li>{item}</li> })
+                                    .collect_view()}
+                            </ul>
+                        </div>
+
+                        // Tile D: 5 Dicoding Certifications (5 cols)
+                        <div class="bento-tile span-5 reveal-on-scroll">
+                            <h3>{move || get_copy(lang.get()).certs_label}</h3>
+                            <ol class="cert-list">
+                                {CERTIFICATIONS
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, c)| {
+                                        view! {
+                                            <li class="cert-item">
+                                                <span class="cert-num">{format!("{:02}", i + 1)}</span>
+                                                <span>{*c}</span>
+                                            </li>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </ol>
+                        </div>
+
+                        // Tile E: Filterable Tech Stack (5 cols) + Tile F: Aksara Lab (7 cols)
+                        <FilterableStackBento lang=lang skills=skills />
+                        <AksaraByteLab lang=lang />
+                    </div>
                 </div>
             </section>
 
-            // ===== ACT 3 (DARK INVERT): 3D SCULPTURE + REAL PROJECTS + AI PAVILION =====
+            // ===== ACT 3 (DARK STUDIO): STRUCTURED CASE-STUDY PROJECTS & AI PAVILION =====
             <section id="projects" class="band-dark section-padded">
-                <div class="dark-3d-backdrop" aria-hidden="true">
-                    <Real3DGeometryCanvas
-                        reduced_motion=reduced_motion
-                        pointer_x=pointer_x
-                        pointer_y=pointer_y
-                        scroll_progress=scroll_progress
-                        dark_mode=true
-                    />
-                </div>
-
-                <div class="container dark-content">
+                <div class="container">
                     <div class="section-head reveal-on-scroll">
                         <h2 class="title-dark">{move || get_copy(lang.get()).section_projects_title}</h2>
                     </div>
 
-                    <div class="folders-grid">
+                    <div class="projects-stack">
                         <For
-                            each=move || projects.get()
-                            key=|p| p.id.clone()
-                            children=move |project| {
-                                view! { <ProjectFolderCard project=project lang=lang /> }
+                            each=move || projects.get().into_iter().enumerate()
+                            key=|(_, p)| p.id.clone()
+                            children=move |(idx, project)| {
+                                view! { <ProjectShowcaseRow index=idx project=project lang=lang /> }
                             }
                         />
                     </div>

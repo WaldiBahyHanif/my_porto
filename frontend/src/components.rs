@@ -9,7 +9,7 @@ use crate::api::{
 use crate::data::{Project, Skill};
 use crate::i18n::{get_copy, Lang, AKSARA_LAMPUNG};
 
-/// Multilingual Greeting Preloader Curtain.
+/// Fast Multilingual Greeting Preloader Curtain.
 #[component]
 pub fn GreetingPreloader(
     done: ReadSignal<bool>,
@@ -26,13 +26,13 @@ pub fn GreetingPreloader(
         }
         spawn_local(async move {
             for i in 1..4 {
-                gloo_timers::future::TimeoutFuture::new(320).await;
+                gloo_timers::future::TimeoutFuture::new(280).await;
                 if done.get_untracked() {
                     return;
                 }
                 set_step.set(i);
             }
-            gloo_timers::future::TimeoutFuture::new(360).await;
+            gloo_timers::future::TimeoutFuture::new(320).await;
             set_done.set(true);
         });
     });
@@ -55,15 +55,14 @@ pub fn GreetingPreloader(
     }
 }
 
-/// REAL 3D Wireframe Icosahedron + Dual Tilted Orbital Rings rendered in real-time 60fps Rust/WASM!
-/// Responds dynamically to BOTH pointer movement and page scroll (`scroll_progress`).
+/// REAL 3D Wireframe Icosahedron + Dual Tilted Orbital Rings rendered in 60fps Rust/WASM!
+/// Unobstructed centerpiece inside the Sticky Scroll-Scrubbed Hero.
 #[component]
 pub fn Real3DGeometryCanvas(
     reduced_motion: ReadSignal<bool>,
     pointer_x: ReadSignal<f64>,
     pointer_y: ReadSignal<f64>,
-    scroll_progress: ReadSignal<f64>,
-    dark_mode: bool,
+    hero_scroll: ReadSignal<f64>,
 ) -> impl IntoView {
     let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
 
@@ -78,8 +77,8 @@ pub fn Real3DGeometryCanvas(
         let Some(win) = web_sys::window() else {
             return;
         };
-        canvas.set_width(520);
-        canvas.set_height(520);
+        canvas.set_width(640);
+        canvas.set_height(640);
 
         let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
             return;
@@ -88,7 +87,6 @@ pub fn Real3DGeometryCanvas(
             return;
         };
 
-        // Golden ratio icosahedron vertices (12 vertices, 30 edges)
         let phi = (1.0 + 5.0_f64.sqrt()) / 2.0;
         let raw_verts: [(f64, f64, f64); 12] = [
             (-1.0, phi, 0.0), (1.0, phi, 0.0), (-1.0, -phi, 0.0), (1.0, -phi, 0.0),
@@ -112,11 +110,10 @@ pub fn Real3DGeometryCanvas(
             (5, 9), (11, 4), (10, 2), (7, 6), (1, 8),
         ];
 
-        // 3D ring points (24 points)
-        let ring_pts: Vec<(f64, f64, f64)> = (0..24)
+        let ring_pts: Vec<(f64, f64, f64)> = (0..32)
             .map(|i| {
-                let a = (i as f64 / 24.0) * std::f64::consts::TAU;
-                (a.cos() * 1.48, a.sin() * 1.48, 0.0)
+                let a = (i as f64 / 32.0) * std::f64::consts::TAU;
+                (a.cos() * 1.46, a.sin() * 1.46, 0.0)
             })
             .collect();
 
@@ -130,29 +127,26 @@ pub fn Real3DGeometryCanvas(
             if reduced_motion.get_untracked() {
                 return;
             }
-            angle += 0.011;
+            angle += 0.009;
             let cw = canvas.width() as f64;
             let ch = canvas.height() as f64;
             let cx = cw * 0.5;
             let cy = ch * 0.5;
             ctx.clear_rect(0.0, 0.0, cw, ch);
 
-            let sp = scroll_progress.get_untracked();
+            let hs = hero_scroll.get_untracked();
             let px = (pointer_x.get_untracked() / 1200.0 - 0.5).clamp(-0.6, 0.6);
             let py = (pointer_y.get_untracked() / 800.0 - 0.5).clamp(-0.6, 0.6);
 
-            let ax = angle * 0.7 + py * 1.3 + sp * 3.2;
-            let ay = angle + px * 1.6 + sp * 4.5;
-            let az = angle * 0.35;
+            let ax = angle * 0.65 + py * 1.2 + hs * 2.4;
+            let ay = angle + px * 1.5 + hs * 3.4;
+            let az = angle * 0.3;
 
             let rotate_project = |(x, y, z): (f64, f64, f64), r: f64| -> (f64, f64, f64) {
-                // Rotate X
                 let y1 = y * ax.cos() - z * ax.sin();
                 let z1 = y * ax.sin() + z * ax.cos();
-                // Rotate Y
                 let x2 = x * ay.cos() + z1 * ay.sin();
                 let z2 = -x * ay.sin() + z1 * ay.cos();
-                // Rotate Z
                 let x3 = x2 * az.cos() - y1 * az.sin();
                 let y3 = x2 * az.sin() + y1 * az.cos();
                 let fov = 3.8;
@@ -160,58 +154,56 @@ pub fn Real3DGeometryCanvas(
                 (cx + x3 * r * scale, cy + y3 * r * scale, z2)
             };
 
-            let radius = 165.0 + (sp * 24.0);
+            let radius = 195.0 + hs * 65.0;
             let projected: Vec<(f64, f64, f64)> = verts
                 .iter()
                 .map(|&v| rotate_project(v, radius))
                 .collect();
 
-            // Draw icosahedron 3D edges
-            ctx.set_line_width(1.35);
+            // Gold icosahedron edges
+            ctx.set_line_width(1.4);
             for &(a, b) in edges.iter() {
                 let (x1, y1, z1) = projected[a];
                 let (x2, y2, z2) = projected[b];
                 let depth = ((z1 + z2) * 0.5 + 1.2) / 2.4;
-                let alpha = (0.18 + (1.0 - depth).clamp(0.0, 1.0) * 0.65).clamp(0.15, 0.85);
-                let color = if dark_mode {
-                    format!("rgba(245, 196, 81, {alpha:.2})")
-                } else {
-                    format!("rgba(200, 30, 43, {alpha:.2})")
-                };
-                ctx.set_stroke_style_str(&color);
+                let alpha = (0.16 + (1.0 - depth).clamp(0.0, 1.0) * 0.72).clamp(0.14, 0.88);
+                ctx.set_stroke_style_str(&format!("rgba(245, 196, 81, {alpha:.2})"));
                 ctx.begin_path();
                 ctx.move_to(x1, y1);
                 ctx.line_to(x2, y2);
                 ctx.stroke();
             }
 
-            // Draw 3D vertices
-            for &(x, y, z) in projected.iter() {
-                let r = (2.4 + (1.0 - z).max(0.0) * 1.9).clamp(2.0, 5.2);
-                ctx.set_fill_style_str(if dark_mode { "#22D3EE" } else { "#0F1117" });
+            // Glowing cyan & crimson vertices
+            for (i, &(x, y, z)) in projected.iter().enumerate() {
+                let r = (2.6 + (1.0 - z).max(0.0) * 2.2).clamp(2.2, 5.8);
+                ctx.set_fill_style_str(if i % 3 == 0 { "#E63946" } else { "#22D3EE" });
                 ctx.begin_path();
                 let _ = ctx.arc(x, y, r, 0.0, std::f64::consts::TAU);
                 ctx.fill();
             }
 
-            // Draw tilted 3D orbital ring
-            ctx.set_line_width(1.2);
-            ctx.set_stroke_style_str(if dark_mode {
-                "rgba(34, 211, 238, 0.55)"
-            } else {
-                "rgba(229, 169, 59, 0.72)"
-            });
+            // Orbital ring 1 (Cyan)
+            ctx.set_line_width(1.3);
+            ctx.set_stroke_style_str("rgba(34, 211, 238, 0.52)");
             ctx.begin_path();
             for (idx, &p) in ring_pts.iter().enumerate() {
-                // Tilt the ring 55 deg on X
-                let ty = p.1 * 0.57 - p.2 * 0.82;
-                let tz = p.1 * 0.82 + p.2 * 0.57;
-                let (rx, ry, _) = rotate_project((p.0, ty, tz), radius * 0.96);
-                if idx == 0 {
-                    ctx.move_to(rx, ry);
-                } else {
-                    ctx.line_to(rx, ry);
-                }
+                let ty = p.1 * 0.55 - p.2 * 0.83;
+                let tz = p.1 * 0.83 + p.2 * 0.55;
+                let (rx, ry, _) = rotate_project((p.0, ty, tz), radius * 0.98);
+                if idx == 0 { ctx.move_to(rx, ry); } else { ctx.line_to(rx, ry); }
+            }
+            ctx.close_path();
+            ctx.stroke();
+
+            // Orbital ring 2 (Crimson)
+            ctx.set_stroke_style_str("rgba(230, 57, 70, 0.45)");
+            ctx.begin_path();
+            for (idx, &p) in ring_pts.iter().enumerate() {
+                let tx = p.0 * 0.6 - p.2 * 0.8;
+                let tz = p.0 * 0.8 + p.2 * 0.6;
+                let (rx, ry, _) = rotate_project((tx, p.1, tz), radius * 0.86);
+                if idx == 0 { ctx.move_to(rx, ry); } else { ctx.line_to(rx, ry); }
             }
             ctx.close_path();
             ctx.stroke();
@@ -228,116 +220,136 @@ pub fn Real3DGeometryCanvas(
 
     view! {
         <Show when=move || !reduced_motion.get()>
-            <canvas node_ref=canvas_ref class="real-3d-canvas" aria-hidden="true"></canvas>
+            <canvas node_ref=canvas_ref class="hero-3d-canvas" aria-hidden="true"></canvas>
         </Show>
     }
 }
 
-/// Live Typing Role Line.
+/// Sticky Scroll-Scrubbed 3D Cinematic Hero (inspired by ekawahyu + styfensagala).
+/// As you scroll through this 165vh stage, the monumental name parts left/right,
+/// the 3D icosahedron spins & zooms, and the Krakatau ridge rises!
 #[component]
-pub fn TypingRoleTicker(reduced_motion: ReadSignal<bool>) -> impl IntoView {
-    let roles = [
-        "Generative AI Engineer Cohort · Asah 2026",
-        "Back-End & Applied AI Developer",
-        "Informatics · Universitas Teknologi Yogyakarta",
-    ];
-    let (idx, set_idx) = signal(0_usize);
-
-    Effect::new(move |_| {
-        if reduced_motion.get() {
-            return;
-        }
-        spawn_local(async move {
-            loop {
-                gloo_timers::future::TimeoutFuture::new(2600).await;
-                set_idx.update(|i| *i = (*i + 1) % roles.len());
-            }
-        });
-    });
-
-    view! {
-        <div class="role-ticker">
-            <span class="ticker-role">{move || roles[idx.get()]}</span>
-            <span class="ticker-cursor" aria-hidden="true"></span>
-        </div>
-    }
-}
-
-/// Real Studio Portrait Hero Stage with live 3D rotating wireframe sculpture & motion-graphics rings (NO LANYARD!).
-#[component]
-pub fn WaldiPortraitStage(
-    reduced_motion: ReadSignal<bool>,
+pub fn StickyScrollHero(
+    lang: ReadSignal<Lang>,
+    hero_scroll: ReadSignal<f64>,
     pointer_x: ReadSignal<f64>,
     pointer_y: ReadSignal<f64>,
-    scroll_progress: ReadSignal<f64>,
+    reduced_motion: ReadSignal<bool>,
 ) -> impl IntoView {
-    let (tilt_x, set_tilt_x) = signal(0.0_f64);
-    let (tilt_y, set_tilt_y) = signal(0.0_f64);
-
-    let on_move = move |ev: web_sys::MouseEvent| {
-        if reduced_motion.get() {
-            return;
-        }
-        if let Some(target) = ev.current_target() {
-            if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
-                let rect = el.get_bounding_client_rect();
-                if rect.width() > 0.0 && rect.height() > 0.0 {
-                    let nx = ((ev.client_x() as f64 - rect.left()) / rect.width()) * 2.0 - 1.0;
-                    let ny = ((ev.client_y() as f64 - rect.top()) / rect.height()) * 2.0 - 1.0;
-                    set_tilt_y.set((nx * 12.0).clamp(-12.0, 12.0));
-                    set_tilt_x.set((-ny * 10.0).clamp(-10.0, 10.0));
-                }
-            }
-        }
-    };
-
-    let on_leave = move |_| {
-        set_tilt_x.set(0.0);
-        set_tilt_y.set(0.0);
-    };
-
-    let frame_style = move || {
+    let line1_style = move || {
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            let lift = scroll_progress.get() * -36.0;
-            format!(
-                "transform: perspective(1000px) translate3d(0, {:.1}px, 0) rotateX({:.2}deg) rotateY({:.2}deg);",
-                lift,
-                tilt_x.get(),
-                tilt_y.get()
-            )
+            let p = hero_scroll.get();
+            format!("transform: translate3d({:.1}px, 0, 0);", -p * 170.0)
+        }
+    };
+
+    let line2_style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            let p = hero_scroll.get();
+            format!("transform: translate3d({:.1}px, 0, 0);", p * 170.0)
+        }
+    };
+
+    let ridge_style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            let p = hero_scroll.get();
+            format!("transform: translate3d(0, {:.1}px, 0);", (1.0 - p) * 55.0)
+        }
+    };
+
+    let sub_style = move || {
+        if reduced_motion.get() {
+            "opacity: 1;".to_string()
+        } else {
+            let p = hero_scroll.get();
+            let op = (1.0 - p * 1.15).clamp(0.15, 1.0);
+            format!("opacity: {op:.2}; transform: translate3d(0, {:.1}px, 0);", p * -24.0)
         }
     };
 
     view! {
-        <div
-            class="portrait-stage"
-            on:mousemove=on_move
-            on:mouseleave=on_leave
-        >
-            <Real3DGeometryCanvas
-                reduced_motion=reduced_motion
-                pointer_x=pointer_x
-                pointer_y=pointer_y
-                scroll_progress=scroll_progress
-                dark_mode=false
-            />
+        <section id="top" class="hero-scroll-stage">
+            <div class="hero-sticky-viewport">
+                <div class="hero-aurora" aria-hidden="true"></div>
 
-            <div class="portrait-frame-3d" style=frame_style>
-                <div class="portrait-tapis-accent" aria-hidden="true"></div>
-                <img
-                    src="/images/waldi.jpg"
-                    alt="Foto studio Waldi Bahy Hanif Ramadhani"
-                    class="portrait-img"
-                    decoding="async"
+                // Unobstructed Real-Time 3D Sculpture right in the center!
+                <Real3DGeometryCanvas
+                    reduced_motion=reduced_motion
+                    pointer_x=pointer_x
+                    pointer_y=pointer_y
+                    hero_scroll=hero_scroll
                 />
-                <div class="portrait-caption">
-                    <strong>"Waldi Bahy Hanif Ramadhani"</strong>
-                    <span>"Sleman, Yogyakarta · Lampung Heritage"</span>
+
+                // Layered Krakatau & Way Horizon rising on scroll
+                <svg
+                    class="hero-krakatau"
+                    style=ridge_style
+                    viewBox="0 0 1440 260"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                >
+                    <defs>
+                        <linearGradient id="ridgeFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#172038" stop-opacity="0.92" />
+                            <stop offset="100%" stop-color="#090C14" stop-opacity="1" />
+                        </linearGradient>
+                        <linearGradient id="wayGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#22D3EE" stop-opacity="0" />
+                            <stop offset="35%" stop-color="#22D3EE" stop-opacity="0.7" />
+                            <stop offset="55%" stop-color="#F5C451" stop-opacity="0.9" />
+                            <stop offset="80%" stop-color="#E63946" stop-opacity="0.65" />
+                            <stop offset="100%" stop-color="#E63946" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+                    <path
+                        d="M0 220 L180 155 L340 190 L520 96 L650 158 L780 58 L920 150 L1080 104 L1240 176 L1360 128 L1440 184 L1440 260 L0 260 Z"
+                        fill="url(#ridgeFill)"
+                    />
+                    <path
+                        d="M0 236 Q360 214 720 236 T1440 236"
+                        fill="none"
+                        stroke="url(#wayGlow)"
+                        stroke-width="2"
+                    />
+                </svg>
+
+                <div class="hero-center-content">
+                    <p class="hero-kicker">"BACK-END · GENERATIVE AI · LAMPUNG HERITAGE"</p>
+                    <h1 class="hero-monumental">
+                        <span class="hero-line-1" style=line1_style>"WALDI BAHY"</span>
+                        <span class="hero-line-2" style=line2_style>"HANIF RAMADHANI"</span>
+                    </h1>
+
+                    <div class="hero-sub-wrap" style=sub_style>
+                        <p class="hero-lead">{move || get_copy(lang.get()).hero_subtitle}</p>
+                        <Show when=move || lang.get().needs_cultural_review()>
+                            <p class="review-banner-dark">
+                                {move || get_copy(lang.get()).cultural_review_badge}
+                            </p>
+                        </Show>
+                        <div class="hero-cta-row">
+                            <a href="#projects" class="btn-gold-solid">
+                                {move || get_copy(lang.get()).hero_cta_projects}
+                            </a>
+                            <a href="#assistant" class="btn-outline-light">
+                                {move || get_copy(lang.get()).hero_cta_chat}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="scroll-indicator" aria-hidden="true">
+                    <span>"SCROLL"</span>
+                    <span class="scroll-bar-anim"></span>
                 </div>
             </div>
-        </div>
+        </section>
     }
 }
 
@@ -351,7 +363,7 @@ pub fn ScrollDrivenMotionBands(
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            format!("transform: translate3d({:.1}px, 0, 0);", scroll_progress.get() * -320.0)
+            format!("transform: translate3d({:.1}px, 0, 0);", scroll_progress.get() * -360.0)
         }
     };
 
@@ -359,7 +371,7 @@ pub fn ScrollDrivenMotionBands(
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            format!("transform: translate3d({:.1}px, 0, 0);", -280.0 + scroll_progress.get() * 320.0)
+            format!("transform: translate3d({:.1}px, 0, 0);", -320.0 + scroll_progress.get() * 360.0)
         }
     };
 
@@ -379,7 +391,7 @@ pub fn ScrollDrivenMotionBands(
     }
 }
 
-/// Filterable Tech Stack Card.
+/// Filterable Tech Stack Card inside the 12-column Bento Grid.
 #[component]
 pub fn FilterableStackBento(
     lang: ReadSignal<Lang>,
@@ -428,7 +440,7 @@ pub fn FilterableStackBento(
     };
 
     view! {
-        <div class="editorial-card reveal-on-scroll">
+        <div class="bento-tile span-5 reveal-on-scroll">
             <h3>{move || get_copy(lang.get()).skills_label}</h3>
 
             <div class="filter-tabs" role="tablist">
@@ -462,7 +474,7 @@ pub fn FilterableStackBento(
     }
 }
 
-/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab.
+/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab inside the 12-column Bento Grid.
 #[component]
 pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     let (selected, set_selected) = signal::<Vec<usize>>(vec![0, 1, 2]);
@@ -502,7 +514,7 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     };
 
     view! {
-        <div class="editorial-card lab-card reveal-on-scroll">
+        <div class="bento-tile span-7 reveal-on-scroll">
             <div class="card-head">
                 <div>
                     <h3>{move || get_copy(lang.get()).lab_title}</h3>
@@ -569,9 +581,10 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Interactive Project Folder Card with 3D hover lift on Dark Band.
+/// Structured Editorial Case-Study Project Row (alternating scroll reveal).
 #[component]
-pub fn ProjectFolderCard(
+pub fn ProjectShowcaseRow(
+    index: usize,
     project: Project,
     lang: ReadSignal<Lang>,
 ) -> impl IntoView {
@@ -582,27 +595,47 @@ pub fn ProjectFolderCard(
         .year
         .map(|y| y.to_string())
         .unwrap_or_else(|| "2026".to_string());
+    let num = format!("{:02}", index + 1);
+    let reveal_cls = if index % 2 == 0 {
+        "project-row reveal-on-scroll from-left"
+    } else {
+        "project-row reveal-on-scroll from-right"
+    };
 
     view! {
-        <article class="folder-card reveal-on-scroll" class:is-open=move || opened.get()>
-            <div class="folder-tab">
-                <span>{year_label}</span>
+        <article class=reveal_cls>
+            <div class="project-row-left">
+                <span class="project-index">{num}</span>
+                <span class="project-year">{year_label}</span>
+                {project.needs_review.then(|| {
+                    view! {
+                        <span class="review-pill">
+                            {move || get_copy(lang.get()).project_needs_review}
+                        </span>
+                    }
+                })}
             </div>
 
-            <div class="folder-body">
-                <div class="folder-top">
-                    <h3 class="folder-title">{project.title}</h3>
-                    {project.needs_review.then(|| {
-                        view! {
-                            <span class="review-pill">
-                                {move || get_copy(lang.get()).project_needs_review}
-                            </span>
-                        }
-                    })}
+            <div class="project-row-right">
+                <div class="project-row-head">
+                    <h3>{project.title}</h3>
+                    <button
+                        type="button"
+                        class="folder-toggle"
+                        on:click=move |_| set_opened.update(|v| *v = !*v)
+                    >
+                        {move || {
+                            if opened.get() {
+                                get_copy(lang.get()).folder_close_hint
+                            } else {
+                                get_copy(lang.get()).folder_tap_hint
+                            }
+                        }}
+                    </button>
                 </div>
 
                 <Show when=move || opened.get()>
-                    <div class="folder-content">
+                    <div class="project-row-body">
                         {img_url.clone().map(|src| {
                             view! {
                                 <div class="project-media">
@@ -621,20 +654,6 @@ pub fn ProjectFolderCard(
                         </ul>
                     </div>
                 </Show>
-
-                <button
-                    type="button"
-                    class="folder-toggle"
-                    on:click=move |_| set_opened.update(|v| *v = !*v)
-                >
-                    {move || {
-                        if opened.get() {
-                            get_copy(lang.get()).folder_close_hint
-                        } else {
-                            get_copy(lang.get()).folder_tap_hint
-                        }
-                    }}
-                </button>
             </div>
         </article>
     }
@@ -993,7 +1012,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                 }
             })}
             <div class="contact-grid">
-                <form class="editorial-card form-stack reveal-on-scroll" on:submit=on_guestbook>
+                <form class="bento-tile form-stack reveal-on-scroll" on:submit=on_guestbook>
                     <h3>{move || get_copy(lang.get()).guestbook_title}</h3>
                     <label for="gb-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
@@ -1025,7 +1044,7 @@ pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
                     }}
                 </form>
 
-                <form class="editorial-card form-stack reveal-on-scroll" on:submit=on_contact>
+                <form class="bento-tile form-stack reveal-on-scroll" on:submit=on_contact>
                     <h3>{move || get_copy(lang.get()).contact_title}</h3>
                     <label for="ct-name">{move || get_copy(lang.get()).guestbook_name}</label>
                     <input
