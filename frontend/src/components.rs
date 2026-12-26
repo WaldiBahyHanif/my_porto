@@ -1388,10 +1388,23 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Verified Dicoding Credentials Grid with Modal Inspection (zaki-ramadhan signature + animate modal recipe).
+/// Verified Dicoding Credentials Grid with Smooth Transition Modal + Escape Key Support.
 #[component]
 pub fn CredentialsGridWithModal(lang: ReadSignal<Lang>) -> impl IntoView {
     let (active_cert, set_active_cert) = signal::<Option<&'static CertRecord>>(None);
+
+    Effect::new(move |_| {
+        let Some(win) = web_sys::window() else {
+            return;
+        };
+        let key_cb = Closure::<dyn Fn(web_sys::KeyboardEvent)>::new(move |ev: web_sys::KeyboardEvent| {
+            if ev.key() == "Escape" {
+                set_active_cert.set(None);
+            }
+        });
+        let _ = win.add_event_listener_with_callback("keydown", key_cb.as_ref().unchecked_ref());
+        key_cb.forget();
+    });
 
     view! {
         <div>
@@ -1427,38 +1440,34 @@ pub fn CredentialsGridWithModal(lang: ReadSignal<Lang>) -> impl IntoView {
                     .collect_view()}
             </div>
 
-            {move || {
-                active_cert.get().map(|cert| {
-                    view! {
-                        <div
-                            class="cert-modal-backdrop"
-                            role="dialog"
-                            aria-modal="true"
-                            on:click=move |_| set_active_cert.set(None)
-                        >
-                            <div
-                                class="cert-modal-box"
-                                on:click=move |ev| ev.stop_propagation()
-                            >
-                                <div class="cred-top">
-                                    <span class="cred-id">{cert.code}</span>
-                                    <span class="cred-year">{cert.year}</span>
-                                </div>
-                                <h3>{cert.title}</h3>
-                                <p class="cred-issuer">"Dicoding Indonesia · Verified Curriculum"</p>
-                                <p class="cert-modal-scope">{cert.scope}</p>
-                                <button
-                                    type="button"
-                                    class="neo-cta cta-emerald"
-                                    on:click=move |_| set_active_cert.set(None)
-                                >
-                                    {move || get_copy(lang.get()).project_hide}
-                                </button>
-                            </div>
-                        </div>
-                    }
-                })
-            }}
+            <div
+                class="cert-modal-backdrop"
+                class:is-open={move || active_cert.get().is_some()}
+                role="dialog"
+                aria-modal="true"
+                aria-hidden={move || active_cert.get().is_none().to_string()}
+                on:click=move |_| set_active_cert.set(None)
+            >
+                <div
+                    class="cert-modal-box"
+                    on:click=move |ev| ev.stop_propagation()
+                >
+                    <div class="cred-top">
+                        <span class="cred-id">{move || active_cert.get().map(|c| c.code).unwrap_or("")}</span>
+                        <span class="cred-year">{move || active_cert.get().map(|c| c.year).unwrap_or("")}</span>
+                    </div>
+                    <h3>{move || active_cert.get().map(|c| c.title).unwrap_or("")}</h3>
+                    <p class="cred-issuer">"Dicoding Indonesia · Verified Curriculum"</p>
+                    <p class="cert-modal-scope">{move || active_cert.get().map(|c| c.scope).unwrap_or("")}</p>
+                    <button
+                        type="button"
+                        class="neo-cta cta-emerald"
+                        on:click=move |_| set_active_cert.set(None)
+                    >
+                        {move || get_copy(lang.get()).project_hide}
+                    </button>
+                </div>
+            </div>
         </div>
     }
 }
