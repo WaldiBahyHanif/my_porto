@@ -9,7 +9,7 @@ use crate::api::{
 use crate::data::{Project, Skill};
 use crate::i18n::{get_copy, Lang, AKSARA_LAMPUNG};
 
-/// Multilingual Greeting Preloader Curtain (inspired by ilhamjagad & enjuen).
+/// Multilingual Greeting Preloader Curtain.
 #[component]
 pub fn GreetingPreloader(
     done: ReadSignal<bool>,
@@ -43,9 +43,7 @@ pub fn GreetingPreloader(
             class:is-hidden=move || done.get()
             aria-hidden=move || done.get().to_string()
         >
-            <div class="preloader-inner">
-                <span class="preloader-word">{move || words[step.get()]}</span>
-            </div>
+            <span class="preloader-word">{move || words[step.get()]}</span>
             <button
                 type="button"
                 class="preloader-skip"
@@ -57,12 +55,15 @@ pub fn GreetingPreloader(
     }
 }
 
-/// Interactive 60fps Canvas 2D Way-River & Constellation Particle Field inside the Dark Section.
+/// REAL 3D Wireframe Icosahedron + Dual Tilted Orbital Rings rendered in real-time 60fps Rust/WASM!
+/// Responds dynamically to BOTH pointer movement and page scroll (`scroll_progress`).
 #[component]
-pub fn WayParticleCanvas(
+pub fn Real3DGeometryCanvas(
     reduced_motion: ReadSignal<bool>,
     pointer_x: ReadSignal<f64>,
     pointer_y: ReadSignal<f64>,
+    scroll_progress: ReadSignal<f64>,
+    dark_mode: bool,
 ) -> impl IntoView {
     let canvas_ref = NodeRef::<leptos::html::Canvas>::new();
 
@@ -77,10 +78,8 @@ pub fn WayParticleCanvas(
         let Some(win) = web_sys::window() else {
             return;
         };
-        let w = win.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(1200.0);
-        let h = 680.0;
-        canvas.set_width(w as u32);
-        canvas.set_height(h as u32);
+        canvas.set_width(520);
+        canvas.set_height(520);
 
         let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
             return;
@@ -89,17 +88,39 @@ pub fn WayParticleCanvas(
             return;
         };
 
-        let mut pts: Vec<(f64, f64, f64, f64, bool)> = (0..26)
-            .map(|i| {
-                let fi = i as f64;
-                let x = ((fi * 173.3) % w).abs();
-                let y = ((fi * 97.7) % h).abs();
-                let vx = ((fi % 5.0) - 2.0) * 0.2;
-                let vy = 0.2 + (fi % 4.0) * 0.08;
-                (x, y, vx, vy, i % 3 == 0)
+        // Golden ratio icosahedron vertices (12 vertices, 30 edges)
+        let phi = (1.0 + 5.0_f64.sqrt()) / 2.0;
+        let raw_verts: [(f64, f64, f64); 12] = [
+            (-1.0, phi, 0.0), (1.0, phi, 0.0), (-1.0, -phi, 0.0), (1.0, -phi, 0.0),
+            (0.0, -1.0, phi), (0.0, 1.0, phi), (0.0, -1.0, -phi), (0.0, 1.0, -phi),
+            (phi, 0.0, -1.0), (phi, 0.0, 1.0), (-phi, 0.0, -1.0), (-phi, 0.0, 1.0),
+        ];
+        let verts: Vec<(f64, f64, f64)> = raw_verts
+            .iter()
+            .map(|(x, y, z)| {
+                let len = (x * x + y * y + z * z).sqrt();
+                (x / len, y / len, z / len)
             })
             .collect();
 
+        let edges: [(usize, usize); 30] = [
+            (0, 11), (0, 5), (0, 1), (0, 7), (0, 10),
+            (1, 5), (5, 11), (11, 10), (10, 7), (7, 1),
+            (3, 9), (3, 4), (3, 2), (3, 6), (3, 8),
+            (4, 9), (2, 4), (6, 2), (8, 6), (9, 8),
+            (4, 5), (2, 11), (6, 10), (8, 7), (9, 1),
+            (5, 9), (11, 4), (10, 2), (7, 6), (1, 8),
+        ];
+
+        // 3D ring points (24 points)
+        let ring_pts: Vec<(f64, f64, f64)> = (0..24)
+            .map(|i| {
+                let a = (i as f64 / 24.0) * std::f64::consts::TAU;
+                (a.cos() * 1.48, a.sin() * 1.48, 0.0)
+            })
+            .collect();
+
+        let mut angle = 0.0_f64;
         let raf_cb: std::rc::Rc<std::cell::RefCell<Option<wasm_bindgen::closure::Closure<dyn FnMut()>>>> =
             std::rc::Rc::new(std::cell::RefCell::new(None));
         let raf_cb_clone = raf_cb.clone();
@@ -109,56 +130,91 @@ pub fn WayParticleCanvas(
             if reduced_motion.get_untracked() {
                 return;
             }
+            angle += 0.011;
             let cw = canvas.width() as f64;
             let ch = canvas.height() as f64;
+            let cx = cw * 0.5;
+            let cy = ch * 0.5;
             ctx.clear_rect(0.0, 0.0, cw, ch);
 
-            let mx = pointer_x.get_untracked();
-            let my = pointer_y.get_untracked();
+            let sp = scroll_progress.get_untracked();
+            let px = (pointer_x.get_untracked() / 1200.0 - 0.5).clamp(-0.6, 0.6);
+            let py = (pointer_y.get_untracked() / 800.0 - 0.5).clamp(-0.6, 0.6);
 
-            for p in pts.iter_mut() {
-                p.0 += p.2;
-                p.1 += p.3;
-                if p.0 < 0.0 { p.0 = cw; }
-                if p.0 > cw { p.0 = 0.0; }
-                if p.1 > ch { p.1 = 0.0; }
+            let ax = angle * 0.7 + py * 1.3 + sp * 3.2;
+            let ay = angle + px * 1.6 + sp * 4.5;
+            let az = angle * 0.35;
 
-                let dx = mx - p.0;
-                let dy = my - p.1;
-                let dist2 = dx * dx + dy * dy;
-                if dist2 < 20000.0 && dist2 > 4.0 {
-                    p.0 += dx * 0.006;
-                    p.1 += dy * 0.006;
-                }
-            }
+            let rotate_project = |(x, y, z): (f64, f64, f64), r: f64| -> (f64, f64, f64) {
+                // Rotate X
+                let y1 = y * ax.cos() - z * ax.sin();
+                let z1 = y * ax.sin() + z * ax.cos();
+                // Rotate Y
+                let x2 = x * ay.cos() + z1 * ay.sin();
+                let z2 = -x * ay.sin() + z1 * ay.cos();
+                // Rotate Z
+                let x3 = x2 * az.cos() - y1 * az.sin();
+                let y3 = x2 * az.sin() + y1 * az.cos();
+                let fov = 3.8;
+                let scale = fov / (fov + z2 + 1.8);
+                (cx + x3 * r * scale, cy + y3 * r * scale, z2)
+            };
 
-            ctx.set_line_width(0.8);
-            for i in 0..pts.len() {
-                for j in (i + 1)..pts.len() {
-                    let dx = pts[i].0 - pts[j].0;
-                    let dy = pts[i].1 - pts[j].1;
-                    let d2 = dx * dx + dy * dy;
-                    if d2 < 18000.0 {
-                        let alpha = (1.0 - d2 / 18000.0) * 0.25;
-                        ctx.set_stroke_style_str(&format!("rgba(245, 196, 81, {alpha:.2})"));
-                        ctx.begin_path();
-                        ctx.move_to(pts[i].0, pts[i].1);
-                        ctx.line_to(pts[j].0, pts[j].1);
-                        ctx.stroke();
-                    }
-                }
-            }
+            let radius = 165.0 + (sp * 24.0);
+            let projected: Vec<(f64, f64, f64)> = verts
+                .iter()
+                .map(|&v| rotate_project(v, radius))
+                .collect();
 
-            for p in pts.iter() {
-                ctx.set_fill_style_str(if p.4 {
-                    "rgba(245, 196, 81, 0.85)"
+            // Draw icosahedron 3D edges
+            ctx.set_line_width(1.35);
+            for &(a, b) in edges.iter() {
+                let (x1, y1, z1) = projected[a];
+                let (x2, y2, z2) = projected[b];
+                let depth = ((z1 + z2) * 0.5 + 1.2) / 2.4;
+                let alpha = (0.18 + (1.0 - depth).clamp(0.0, 1.0) * 0.65).clamp(0.15, 0.85);
+                let color = if dark_mode {
+                    format!("rgba(245, 196, 81, {alpha:.2})")
                 } else {
-                    "rgba(248, 250, 252, 0.45)"
-                });
+                    format!("rgba(200, 30, 43, {alpha:.2})")
+                };
+                ctx.set_stroke_style_str(&color);
                 ctx.begin_path();
-                let _ = ctx.arc(p.0, p.1, if p.4 { 2.4 } else { 1.6 }, 0.0, std::f64::consts::TAU);
+                ctx.move_to(x1, y1);
+                ctx.line_to(x2, y2);
+                ctx.stroke();
+            }
+
+            // Draw 3D vertices
+            for &(x, y, z) in projected.iter() {
+                let r = (2.4 + (1.0 - z).max(0.0) * 1.9).clamp(2.0, 5.2);
+                ctx.set_fill_style_str(if dark_mode { "#22D3EE" } else { "#0F1117" });
+                ctx.begin_path();
+                let _ = ctx.arc(x, y, r, 0.0, std::f64::consts::TAU);
                 ctx.fill();
             }
+
+            // Draw tilted 3D orbital ring
+            ctx.set_line_width(1.2);
+            ctx.set_stroke_style_str(if dark_mode {
+                "rgba(34, 211, 238, 0.55)"
+            } else {
+                "rgba(229, 169, 59, 0.72)"
+            });
+            ctx.begin_path();
+            for (idx, &p) in ring_pts.iter().enumerate() {
+                // Tilt the ring 55 deg on X
+                let ty = p.1 * 0.57 - p.2 * 0.82;
+                let tz = p.1 * 0.82 + p.2 * 0.57;
+                let (rx, ry, _) = rotate_project((p.0, ty, tz), radius * 0.96);
+                if idx == 0 {
+                    ctx.move_to(rx, ry);
+                } else {
+                    ctx.line_to(rx, ry);
+                }
+            }
+            ctx.close_path();
+            ctx.stroke();
 
             if let Some(cb) = raf_cb_clone.borrow().as_ref() {
                 let _ = win_clone.request_animation_frame(cb.as_ref().unchecked_ref());
@@ -172,7 +228,7 @@ pub fn WayParticleCanvas(
 
     view! {
         <Show when=move || !reduced_motion.get()>
-            <canvas node_ref=canvas_ref class="way-canvas" aria-hidden="true"></canvas>
+            <canvas node_ref=canvas_ref class="real-3d-canvas" aria-hidden="true"></canvas>
         </Show>
     }
 }
@@ -181,9 +237,9 @@ pub fn WayParticleCanvas(
 #[component]
 pub fn TypingRoleTicker(reduced_motion: ReadSignal<bool>) -> impl IntoView {
     let roles = [
-        "Full-Stack Engineer",
-        "Rust & WebAssembly",
-        "Lampung Heritage × IT",
+        "Generative AI Engineer Cohort · Asah 2026",
+        "Back-End & Applied AI Developer",
+        "Informatics · Universitas Teknologi Yogyakarta",
     ];
     let (idx, set_idx) = signal(0_usize);
 
@@ -207,18 +263,16 @@ pub fn TypingRoleTicker(reduced_motion: ReadSignal<bool>) -> impl IntoView {
     }
 }
 
-/// High-Contrast Obsidian 3D Swinging Lanyard Card on Warm Ivory Hero (inspired by ilhamjagad + styfensagala).
+/// Real Studio Portrait Hero Stage with live 3D rotating wireframe sculpture & motion-graphics rings (NO LANYARD!).
 #[component]
-pub fn DeveloperLanyard3D(
-    lang: ReadSignal<Lang>,
-    owner_name: String,
+pub fn WaldiPortraitStage(
     reduced_motion: ReadSignal<bool>,
+    pointer_x: ReadSignal<f64>,
+    pointer_y: ReadSignal<f64>,
+    scroll_progress: ReadSignal<f64>,
 ) -> impl IntoView {
     let (tilt_x, set_tilt_x) = signal(0.0_f64);
     let (tilt_y, set_tilt_y) = signal(0.0_f64);
-    let (sheen_x, set_sheen_x) = signal(50.0_f64);
-    let (sheen_y, set_sheen_y) = signal(25.0_f64);
-    let (nudged, set_nudged) = signal(false);
 
     let on_move = move |ev: web_sys::MouseEvent| {
         if reduced_motion.get() {
@@ -228,14 +282,10 @@ pub fn DeveloperLanyard3D(
             if let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() {
                 let rect = el.get_bounding_client_rect();
                 if rect.width() > 0.0 && rect.height() > 0.0 {
-                    let px = ((ev.client_x() as f64 - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                    let py = ((ev.client_y() as f64 - rect.top()) / rect.height()).clamp(0.0, 1.0);
-                    let nx = px * 2.0 - 1.0;
-                    let ny = py * 2.0 - 1.0;
-                    set_tilt_y.set((nx * 18.0).clamp(-18.0, 18.0));
-                    set_tilt_x.set((-ny * 14.0).clamp(-14.0, 14.0));
-                    set_sheen_x.set(px * 100.0);
-                    set_sheen_y.set(py * 100.0);
+                    let nx = ((ev.client_x() as f64 - rect.left()) / rect.width()) * 2.0 - 1.0;
+                    let ny = ((ev.client_y() as f64 - rect.top()) / rect.height()) * 2.0 - 1.0;
+                    set_tilt_y.set((nx * 12.0).clamp(-12.0, 12.0));
+                    set_tilt_x.set((-ny * 10.0).clamp(-10.0, 10.0));
                 }
             }
         }
@@ -244,122 +294,92 @@ pub fn DeveloperLanyard3D(
     let on_leave = move |_| {
         set_tilt_x.set(0.0);
         set_tilt_y.set(0.0);
-        set_sheen_x.set(50.0);
-        set_sheen_y.set(25.0);
     };
 
-    let card_style = move || {
+    let frame_style = move || {
         if reduced_motion.get() {
             "transform: none;".to_string()
         } else {
-            let extra_y = if nudged.get() { 14.0 } else { 0.0 };
+            let lift = scroll_progress.get() * -36.0;
             format!(
-                "transform: perspective(1000px) rotateX({:.2}deg) rotateY({:.2}deg);",
+                "transform: perspective(1000px) translate3d(0, {:.1}px, 0) rotateX({:.2}deg) rotateY({:.2}deg);",
+                lift,
                 tilt_x.get(),
-                tilt_y.get() + extra_y
+                tilt_y.get()
             )
         }
     };
 
-    let sheen_style = move || {
-        format!(
-            "background: radial-gradient(circle at {:.0}% {:.0}%, rgba(255,255,255,0.2), transparent 55%);",
-            sheen_x.get(),
-            sheen_y.get()
-        )
-    };
-
     view! {
         <div
-            class="lanyard-wrap"
+            class="portrait-stage"
             on:mousemove=on_move
             on:mouseleave=on_leave
         >
-            <div class="lanyard-strap" aria-hidden="true">
-                <span class="strap-tapis"></span>
-                <span class="strap-clip"></span>
+            <Real3DGeometryCanvas
+                reduced_motion=reduced_motion
+                pointer_x=pointer_x
+                pointer_y=pointer_y
+                scroll_progress=scroll_progress
+                dark_mode=false
+            />
+
+            <div class="portrait-frame-3d" style=frame_style>
+                <div class="portrait-tapis-accent" aria-hidden="true"></div>
+                <img
+                    src="/images/waldi.jpg"
+                    alt="Foto studio Waldi Bahy Hanif Ramadhani"
+                    class="portrait-img"
+                    decoding="async"
+                />
+                <div class="portrait-caption">
+                    <strong>"Waldi Bahy Hanif Ramadhani"</strong>
+                    <span>"Sleman, Yogyakarta · Lampung Heritage"</span>
+                </div>
             </div>
-
-            <button
-                type="button"
-                class="id-badge-3d"
-                style=card_style
-                on:click=move |_| set_nudged.update(|v| *v = !*v)
-                aria-label="Kartu ID Developer 3D interaktif"
-            >
-                <div class="badge-sheen" style=sheen_style aria-hidden="true"></div>
-                <div class="badge-hole" aria-hidden="true"></div>
-
-                <div class="badge-emblem">
-                    <svg
-                        class="siger-svg"
-                        viewBox="0 0 240 116"
-                        role="img"
-                        aria-label="Mahkota Siger Lampung emas di atas motif Kain Tapis"
-                    >
-                        <defs>
-                            <linearGradient id="lanyardGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#FFF0B3" />
-                                <stop offset="50%" stop-color="#F5C451" />
-                                <stop offset="100%" stop-color="#C88B1A" />
-                            </linearGradient>
-                        </defs>
-                        <path
-                            d="M36 90 L45 54 L63 70 L79 34 L98 63 L120 14 L142 63 L161 34 L177 70 L195 54 L204 90 Q120 108 36 90 Z"
-                            fill="url(#lanyardGold)"
-                            stroke="#FFF8DC"
-                            stroke-width="1.3"
-                        />
-                        <polygon points="120,46 131,64 120,82 109,64" fill="#0B0D13" stroke="#F5C451" stroke-width="1.4" />
-                        <polygon points="120,54 126,64 120,74 114,64" fill="#C81E2B" />
-                    </svg>
-                </div>
-
-                <div class="badge-identity">
-                    <div class="badge-name">{owner_name}</div>
-                    <div class="badge-role">{move || get_copy(lang.get()).lanyard_role}</div>
-                </div>
-
-                <div class="badge-footer">
-                    <span>"ꤰ ꤱ ꤲ · LAMPUNG"</span>
-                </div>
-            </button>
         </div>
     }
 }
 
-/// High-Contrast Gold & Obsidian Marquee Ribbon.
+/// Dual Counter-Scrolling Kinetic Motion Graphics Bands (physically driven by scroll!).
 #[component]
-pub fn MarqueeRibbon(reduced_motion: ReadSignal<bool>) -> impl IntoView {
-    let items = [
-        "RUST & WEBASSEMBLY",
-        "—",
-        "KAIN TAPIS LAMPUNG",
-        "—",
-        "HAD LAMPUNG ꤰꤱꤲ",
-        "—",
-        "SUPABASE",
-        "—",
-        "VERCEL SERVERLESS",
-        "—",
-        "WAY SEKAMPUNG",
-        "—",
-    ];
+pub fn ScrollDrivenMotionBands(
+    scroll_progress: ReadSignal<f64>,
+    reduced_motion: ReadSignal<bool>,
+) -> impl IntoView {
+    let top_style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            format!("transform: translate3d({:.1}px, 0, 0);", scroll_progress.get() * -320.0)
+        }
+    };
+
+    let bot_style = move || {
+        if reduced_motion.get() {
+            "transform: none;".to_string()
+        } else {
+            format!("transform: translate3d({:.1}px, 0, 0);", -280.0 + scroll_progress.get() * 320.0)
+        }
+    };
 
     view! {
-        <div class="marquee-strip" class:marquee-static=move || reduced_motion.get() aria-hidden="true">
-            <div class="marquee-track">
-                {items
-                    .into_iter()
-                    .chain(items.into_iter())
-                    .map(|txt| view! { <span class="marquee-item">{txt}</span> })
-                    .collect_view()}
+        <div class="kinetic-bands" aria-hidden="true">
+            <div class="kinetic-row row-obsidian">
+                <div class="kinetic-track" style=top_style>
+                    "BACK-END ARCHITECTURE — GENERATIVE AI — PYTHON & TENSORFLOW — LAMPUNG HERITAGE ꤰꤱꤲ — BACK-END ARCHITECTURE — GENERATIVE AI — PYTHON & TENSORFLOW — "
+                </div>
+            </div>
+            <div class="kinetic-row row-gold">
+                <div class="kinetic-track" style=bot_style>
+                    "RUST & WEBASSEMBLY — NETWORK SYSTEMS — SUPABASE RLS — DICODING ASAH 2026 — RUST & WEBASSEMBLY — NETWORK SYSTEMS — SUPABASE RLS — "
+                </div>
             </div>
         </div>
     }
 }
 
-/// Clean Filterable Tech Stack Card (zaki-ramadhan style).
+/// Filterable Tech Stack Card.
 #[component]
 pub fn FilterableStackBento(
     lang: ReadSignal<Lang>,
@@ -378,9 +398,29 @@ pub fn FilterableStackBento(
                 }
                 let lower = s.name.to_lowercase();
                 match f {
-                    "Systems" => lower.contains("rust") || lower.contains("leptos") || lower.contains("wasm"),
-                    "Backend" => lower.contains("supabase") || lower.contains("sql") || lower.contains("api"),
-                    "Mobile" => lower.contains("react") || lower.contains("mobile") || lower.contains("native"),
+                    "AI & ML" => {
+                        lower.contains("ai")
+                            || lower.contains("tensor")
+                            || lower.contains("deep")
+                            || lower.contains("vision")
+                            || lower.contains("scikit")
+                            || lower.contains("python")
+                    }
+                    "Backend" => {
+                        lower.contains("java")
+                            || lower.contains("php")
+                            || lower.contains("sql")
+                            || lower.contains("supabase")
+                            || lower.contains("api")
+                    }
+                    "Systems" => {
+                        lower.contains("rust")
+                            || lower.contains("leptos")
+                            || lower.contains("wasm")
+                            || lower.contains("webassembly")
+                            || lower.contains("network")
+                            || lower.contains("aws")
+                    }
                     _ => true,
                 }
             })
@@ -392,7 +432,7 @@ pub fn FilterableStackBento(
             <h3>{move || get_copy(lang.get()).skills_label}</h3>
 
             <div class="filter-tabs" role="tablist">
-                {["All", "Systems", "Backend", "Mobile"]
+                {["All", "AI & ML", "Backend", "Systems"]
                     .into_iter()
                     .map(|cat| {
                         view! {
@@ -422,7 +462,7 @@ pub fn FilterableStackBento(
     }
 }
 
-/// Clean Interactive Aksara Lampung ↔ UTF-8 Byte Lab.
+/// Interactive Aksara Lampung ↔ UTF-8 Byte Lab.
 #[component]
 pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     let (selected, set_selected) = signal::<Vec<usize>>(vec![0, 1, 2]);
@@ -529,7 +569,7 @@ pub fn AksaraByteLab(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Interactive Project Folder Card on the Dark Obsidian Band.
+/// Interactive Project Folder Card with 3D hover lift on Dark Band.
 #[component]
 pub fn ProjectFolderCard(
     project: Project,
@@ -617,7 +657,7 @@ fn map_api_error(err: &ApiError, lang: Lang) -> String {
     c.err_generic.to_string()
 }
 
-/// AI Assistant & Pantun Cards inside Dark Obsidian Band.
+/// AI Assistant & Pantun Cards inside Dark Band.
 #[component]
 pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     let (messages, set_messages) = signal::<Vec<ChatTurn>>(Vec::new());
@@ -795,7 +835,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
                 <p class="card-sub-dark">{move || get_copy(lang.get()).pantun_subtitle}</p>
 
                 <div class="chip-row">
-                    {["Kopi Lampung", "Rust WASM", "Krakatau"]
+                    {["Kopi Lampung", "Python AI", "Krakatau"]
                         .into_iter()
                         .map(|preset| {
                             view! {
@@ -873,7 +913,7 @@ pub fn AiPavilion(lang: ReadSignal<Lang>) -> impl IntoView {
     }
 }
 
-/// Guestbook & Direct Contact inside Warm Ivory Light Band.
+/// Guestbook & Direct Contact inside Warm Ivory Band.
 #[component]
 pub fn ContactShore(lang: ReadSignal<Lang>) -> impl IntoView {
     let configured = has_supabase_config();

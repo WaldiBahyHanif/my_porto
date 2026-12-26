@@ -1,9 +1,27 @@
 [
   {
-    "id": "contoh-proyek",
-    "title": "Nama proyek",
-    "summary": "Ringkasan singkat proyek.",
-    "tags": ["Rust", "Supabase"],
+    "id": "ai-umkm-capstone",
+    "title": "AI Menu Recommender & Chatbot UMKM",
+    "summary": "Sistem rekomendasi menu berbasis AI end-to-end, chatbot percakapan, dan arsitektur REST API model-serving untuk capstone UMKM pada Program Asah 2026 (Dicoding × GoTo).",
+    "tags": ["Python", "Generative AI", "REST API", "TensorFlow"],
+    "year": 2026,
+    "image_path": "",
+    "needs_review": false
+  },
+  {
+    "id": "ml-classification-clustering",
+    "title": "Supervised & Unsupervised ML Pipelines",
+    "summary": "Perancangan dan evaluasi pipeline klasifikasi terawasi serta klasterisasi data menggunakan Python, Scikit-learn, dan TensorFlow dengan integrasi back-end modular.",
+    "tags": ["Python", "Scikit-learn", "TensorFlow", "Deep Learning"],
+    "year": 2026,
+    "image_path": "",
+    "needs_review": false
+  },
+  {
+    "id": "my-porto-lampung",
+    "title": "Portofolio IT × Budaya Lampung (WASM)",
+    "summary": "Aplikasi web satu halaman berbasis Rust/Leptos CSR dan WebAssembly dengan animasi 3D real-time, transkoder Aksara Lampung ke UTF-8, asisten AI serverless, dan Supabase RLS.",
+    "tags": ["Rust", "Leptos", "WebAssembly", "Supabase"],
     "year": 2026,
     "image_path": "",
     "needs_review": false

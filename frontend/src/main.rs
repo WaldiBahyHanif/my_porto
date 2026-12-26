@@ -10,11 +10,12 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::api::{fetch_local_projects, fetch_supabase_projects, fetch_supabase_skills};
 use crate::components::{
-    AiPavilion, AksaraByteLab, ContactShore, DeveloperLanyard3D, FilterableStackBento,
-    GreetingPreloader, MarqueeRibbon, ProjectFolderCard, TypingRoleTicker, WayParticleCanvas,
+    AiPavilion, AksaraByteLab, ContactShore, FilterableStackBento, GreetingPreloader,
+    ProjectFolderCard, Real3DGeometryCanvas, ScrollDrivenMotionBands, TypingRoleTicker,
+    WaldiPortraitStage,
 };
 use crate::data::{load_embedded_projects, parse_cv_markdown, Project, Skill, EMBEDDED_CV_MD};
-use crate::i18n::{get_copy, Lang};
+use crate::i18n::{get_copy, Lang, CERTIFICATIONS};
 
 fn detect_reduced_motion() -> bool {
     let Some(window) = web_sys::window() else {
@@ -41,8 +42,8 @@ fn App() -> impl IntoView {
     let (reduced_motion, set_reduced_motion) = signal(detect_reduced_motion());
     let (scroll_progress, set_scroll_progress) = signal(0.0_f64);
     let (preloader_done, set_preloader_done) = signal(detect_reduced_motion());
-    let (pointer_x, set_pointer_x) = signal(-500.0_f64);
-    let (pointer_y, set_pointer_y) = signal(-500.0_f64);
+    let (pointer_x, set_pointer_x) = signal(600.0_f64);
+    let (pointer_y, set_pointer_y) = signal(400.0_f64);
 
     let cv_profile = parse_cv_markdown(EMBEDDED_CV_MD);
     let (projects, set_projects) = signal::<Vec<Project>>(load_embedded_projects());
@@ -130,9 +131,6 @@ fn App() -> impl IntoView {
 
     let education = cv_profile.education.clone();
     let experience = cv_profile.experience.clone();
-    let contact_items = cv_profile.contact.clone();
-    let owner_name = cv_profile.name.clone();
-    let owner_bio = cv_profile.bio.clone();
 
     view! {
         <div
@@ -146,7 +144,7 @@ fn App() -> impl IntoView {
                 reduced_motion=reduced_motion
             />
 
-            // Top Way Scroll Progress Bar
+            // Top Scroll Progress Bar
             <div class="scroll-progress-bar" aria-hidden="true">
                 <div
                     class="scroll-progress-fill"
@@ -159,7 +157,7 @@ fn App() -> impl IntoView {
                 <div class="floating-nav">
                     <a href="#top" class="brand-mark">
                         <span class="brand-glyph" aria-hidden="true">"ꤰ"</span>
-                        <span class="brand-text">"MY_PORTO"</span>
+                        <span class="brand-text">"WALDI.DEV"</span>
                     </a>
 
                     <nav class="nav-links" aria-label="Navigasi utama">
@@ -201,17 +199,15 @@ fn App() -> impl IntoView {
                 </div>
             </header>
 
-            // ===== ACT 1 (LIGHT): HIGH-CONTRAST WARM IVORY HERO + OBSIDIAN 3D LANYARD =====
+            // ===== ACT 1 (LIGHT): WALDI REAL PORTRAIT + REAL 3D WIREFRAME SCULPTURE =====
             <section id="top" class="band-light hero-band">
                 <div class="container hero-grid">
                     <div class="hero-copy">
                         <TypingRoleTicker reduced_motion=reduced_motion />
 
                         <h1 class="hero-title">
-                            {move || get_copy(lang.get()).hero_title_prefix}
-                            <span class="hero-accent">
-                                " " {move || get_copy(lang.get()).hero_title_accent}
-                            </span>
+                            "Waldi Bahy"
+                            <span class="hero-accent">"Hanif Ramadhani."</span>
                         </h1>
 
                         <p class="hero-subtitle">{move || get_copy(lang.get()).hero_subtitle}</p>
@@ -229,20 +225,41 @@ fn App() -> impl IntoView {
                             <a href="#assistant" class="btn-outline">
                                 {move || get_copy(lang.get()).hero_cta_chat}
                             </a>
+                            <a
+                                href="https://github.com/WaldiBahyHanif"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn-link"
+                            >
+                                "GitHub ↗"
+                            </a>
+                            <a
+                                href="https://www.linkedin.com/in/waldi-bahy"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn-link"
+                            >
+                                "LinkedIn ↗"
+                            </a>
                         </div>
                     </div>
 
-                    <DeveloperLanyard3D
-                        lang=lang
-                        owner_name=owner_name.clone()
+                    <WaldiPortraitStage
                         reduced_motion=reduced_motion
+                        pointer_x=pointer_x
+                        pointer_y=pointer_y
+                        scroll_progress=scroll_progress
                     />
                 </div>
             </section>
 
-            <MarqueeRibbon reduced_motion=reduced_motion />
+            // SCROLL-DRIVEN COUNTER-MOVING KINETIC MOTION GRAPHICS BANDS
+            <ScrollDrivenMotionBands
+                scroll_progress=scroll_progress
+                reduced_motion=reduced_motion
+            />
 
-            // ===== ACT 2 (LIGHT): PROFILE, FILTERABLE TECH STACK & AKSARA LAB =====
+            // ===== ACT 2 (LIGHT): PROFILE, EXPERIENCE, CERTIFICATIONS, STACK & AKSARA LAB =====
             <section id="about" class="band-light section-padded">
                 <div class="container">
                     <div class="section-head reveal-on-scroll">
@@ -251,38 +268,35 @@ fn App() -> impl IntoView {
 
                     <div class="bento-top-grid">
                         <div class="editorial-card reveal-on-scroll">
-                            <h3>{owner_name}</h3>
-                            <p class="card-sub">{owner_bio}</p>
-                            <div class="cv-columns">
-                                <div>
-                                    <h4 class="sub-label">{move || get_copy(lang.get()).education_label}</h4>
-                                    <ul class="plain-list">
-                                        {education
-                                            .into_iter()
-                                            .map(|item| view! { <li>{item}</li> })
-                                            .collect_view()}
-                                    </ul>
-                                </div>
-                                <div>
-                                    <h4 class="sub-label">{move || get_copy(lang.get()).experience_label}</h4>
-                                    <ul class="plain-list">
-                                        {experience
-                                            .into_iter()
-                                            .map(|item| view! { <li>{item}</li> })
-                                            .collect_view()}
-                                    </ul>
-                                </div>
+                            <div class="cv-block">
+                                <h3 class="block-heading">{move || get_copy(lang.get()).experience_label}</h3>
+                                <ul class="plain-list">
+                                    {experience
+                                        .into_iter()
+                                        .map(|item| view! { <li>{item}</li> })
+                                        .collect_view()}
+                                </ul>
                             </div>
-                            {(!contact_items.is_empty()).then(|| {
-                                view! {
-                                    <ul class="contact-inline">
-                                        {contact_items
-                                            .into_iter()
-                                            .map(|c| view! { <li>{c}</li> })
-                                            .collect_view()}
-                                    </ul>
-                                }
-                            })}
+
+                            <div class="cv-block">
+                                <h3 class="block-heading">{move || get_copy(lang.get()).education_label}</h3>
+                                <ul class="plain-list">
+                                    {education
+                                        .into_iter()
+                                        .map(|item| view! { <li>{item}</li> })
+                                        .collect_view()}
+                                </ul>
+                            </div>
+
+                            <div class="cv-block">
+                                <h3 class="block-heading">{move || get_copy(lang.get()).certs_label}</h3>
+                                <ul class="cert-list">
+                                    {CERTIFICATIONS
+                                        .iter()
+                                        .map(|c| view! { <li class="cert-item">{*c}</li> })
+                                        .collect_view()}
+                                </ul>
+                            </div>
                         </div>
 
                         <FilterableStackBento lang=lang skills=skills />
@@ -292,13 +306,17 @@ fn App() -> impl IntoView {
                 </div>
             </section>
 
-            // ===== ACT 3 (DARK INVERT): OBSIDIAN PROJECTS & AI PAVILION + CANVAS 2D =====
+            // ===== ACT 3 (DARK INVERT): 3D SCULPTURE + REAL PROJECTS + AI PAVILION =====
             <section id="projects" class="band-dark section-padded">
-                <WayParticleCanvas
-                    reduced_motion=reduced_motion
-                    pointer_x=pointer_x
-                    pointer_y=pointer_y
-                />
+                <div class="dark-3d-backdrop" aria-hidden="true">
+                    <Real3DGeometryCanvas
+                        reduced_motion=reduced_motion
+                        pointer_x=pointer_x
+                        pointer_y=pointer_y
+                        scroll_progress=scroll_progress
+                        dark_mode=true
+                    />
+                </div>
 
                 <div class="container dark-content">
                     <div class="section-head reveal-on-scroll">
@@ -337,6 +355,13 @@ fn App() -> impl IntoView {
             <footer class="site-footer">
                 <p class="footer-motto">{move || get_copy(lang.get()).footer_motto}</p>
                 <p class="footer-gloss">{move || get_copy(lang.get()).footer_motto_gloss}</p>
+                <div class="footer-links">
+                    <a href="mailto:waldibahyhaniframadhani@gmail.com">"waldibahyhaniframadhani@gmail.com"</a>
+                    <span>"·"</span>
+                    <a href="https://github.com/WaldiBahyHanif" target="_blank" rel="noopener noreferrer">"GitHub"</a>
+                    <span>"·"</span>
+                    <a href="https://www.linkedin.com/in/waldi-bahy" target="_blank" rel="noopener noreferrer">"LinkedIn"</a>
+                </div>
             </footer>
         </div>
     }
